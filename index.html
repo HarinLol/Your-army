@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Battle Pets 2D - Expanded World</title>
+<title>Battle Pets 2D - Elite+ Update</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:manipulation}
@@ -97,6 +97,18 @@ button{font-family:inherit}
 .auto-sell-box{width:100%;background:#eff6ff;border:2px solid #bfdbfe;border-radius:12px;padding:9px;text-align:left;color:#1e293b}.auto-sell-title{font-size:14px;font-weight:900;margin-bottom:6px}.auto-sell-options{display:flex;flex-wrap:wrap;gap:6px}.auto-sell-options label{display:flex;align-items:center;gap:4px;background:#fff;border:1px solid #cbd5e1;border-radius:99px;padding:4px 8px;font-size:12px}.auto-sell-options input{accent-color:#16a34a}
 .gear-card p{margin:0;color:#475569;font-size:13px;line-height:1.35;min-height:48px}
  .gear-card .gear-icon{font-size:42px;line-height:1.1}
+/* Elite+ difficulty and elite pets */
+.elite-panel{background:linear-gradient(#fff,#eff6ff);border:3px solid #c4b5fd;border-bottom-width:6px;border-radius:16px;padding:13px;color:#1e293b;margin-bottom:10px}
+.elite-slider{display:flex;align-items:center;gap:10px;margin:12px 0}
+.elite-slider input{width:100%;accent-color:#7c3aed}
+.elite-number{font-size:26px;font-weight:1000;color:#6d28d9;min-width:64px;text-align:center}
+.elite-cutoffs{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:6px;margin-top:10px}
+.elite-cutoffs span{background:#f1f5f9;border-radius:9px;padding:6px;font-size:12px;color:#334155}
+.elite-quest{background:linear-gradient(#fff,#f5f3ff);border:2px solid #c4b5fd;border-radius:12px;padding:9px;margin:7px 0;color:#1e293b}
+.elite-quest strong{display:block;margin-bottom:3px}
+.elite-quest small{color:#64748b}
+.elite-quest .btn{width:100%;margin-top:7px}
+.elite-tag{display:inline-block;background:linear-gradient(#fde68a,#f59e0b);color:#78350f;border-radius:99px;padding:2px 7px;font-size:10px;font-weight:1000}
 /* adventure */
 .adventure-intro{margin:0 0 10px;color:#475569;font-size:13px;line-height:1.4}
 .adventure-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
@@ -237,8 +249,9 @@ button{font-family:inherit}
     <button class="btn red" id="btnBattle">⚔️ Battle Wild Pet</button>
     <button class="btn purple" id="btnGear">🛠️ Gear Shop</button>
     <button class="btn green" id="btnTasks">🎯 Gem Tasks</button>
-    <button class="btn yellow" id="btnActivities">🪙 Coin Activities</button>
+    <button class="btn yellow" id="btnActivities">🏆 Guild Hall</button>
     <button class="btn green" id="btnAdventure">🧭 Adventure</button>
+    <button class="btn purple" id="btnElitePlus">⚡ Elite+ <small id="eliteButtonLevel">1x · Normal</small></button>
   </div>
 </div>
 
@@ -279,17 +292,43 @@ button{font-family:inherit}
   </div>
 </div>
 
-<!-- Coin activities -->
+<!-- Guild Hall -->
 <div class="overlay" id="activities">
   <div class="sheet">
-    <div class="sh-head"><span>🪙 Coin Activities</span><button class="x" data-close="activities">✕</button></div>
+    <div class="sh-head"><span>🏆 Guild Hall</span><button class="x" data-close="activities">✕</button></div>
     <div class="sh-body">
-      <p class="hint">Earn extra coins without making normal battles feel pointless. Rewards are limited and balanced.</p>
+      <p class="hint">Take on guild challenges, claim rewards, send pets on expeditions, and prove your team is Elite.</p>
+      <section class="activity-card" style="margin-bottom:10px;border-color:#c4b5fd">
+        <h3>⚡ Elite Ascension Trials</h3>
+        <p>Complete all four challenges to earn an Elite Token. Use it on one pet in your inventory to make that pet Elite.</p>
+        <div id="eliteTrials"></div>
+      </section>
       <div class="activity-grid">
         <section class="activity-card"><h3>🧰 Treasure Chests</h3><p>Open up to 3 bonus chests each day. Better chests give more coins.</p><div id="chestActivity"></div></section>
         <section class="activity-card"><h3>👑 Boss Battles</h3><p>Challenge a boss once per day. Stronger bosses give bigger rewards.</p><div id="bossActivity"></div></section>
         <section class="activity-card"><h3>🧭 Pet Expeditions</h3><p>Send one of your pets away for 5 minutes. It returns with coins based on its level and rarity.</p><div id="expeditionActivity"></div></section>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- Elite+ difficulty -->
+<div class="overlay" id="elitePlus">
+  <div class="sheet">
+    <div class="sh-head"><span>⚡ Elite+ Difficulty</span><button class="x" data-close="elitePlus">✕</button></div>
+    <div class="sh-body">
+      <div class="elite-panel">
+        <div style="font-size:14px;color:#475569">Choose your challenge</div>
+        <div class="elite-slider"><input id="eliteDifficultySlider" type="range" min="1" max="50" step="1" value="1"><div class="elite-number" id="eliteDifficultyNumber">1x</div></div>
+        <div id="eliteDifficultyInfo" style="font-weight:900;text-align:center;color:#334155">Normal difficulty · 1x battle coins</div>
+        <p class="hint" style="margin-top:8px">Higher multipliers make wild pets stronger and increase battle coin rewards. Difficulty affects battles, not egg odds.</p>
+      </div>
+      <div class="elite-cutoffs">
+        <span><b>5x</b> · No Common</span><span><b>10x</b> · No Uncommon</span>
+        <span><b>20x</b> · No Rare</span><span><b>30x</b> · No Epic</span>
+        <span><b>50x</b> · No Legendary</span>
+      </div>
+      <p class="hint">At 50x, wild encounters can be Mythic, Godly, Emerald, or Celestial. Set the difficulty back to 1x whenever you want a normal adventure.</p>
     </div>
   </div>
 </div>
@@ -557,11 +596,12 @@ const GEARS = [
 const rarityOf = p => SPECIES[p.species].rarity;
 function petStats(p){
   const sp=SPECIES[p.species], R=RARITY[sp.rarity], L=p.level, iv=p.iv;
+  const eliteBoost=p.elite?1.2:1;
   return {
-    maxHp: Math.round((sp.hp + L*7)   * R.mult * iv.hp),
-    atk:   Math.round((sp.atk + L*1.8) * R.mult * iv.atk),
-    def:   Math.round((sp.def + L*1.2) * R.mult * iv.def),
-    spd:   Math.round((sp.spd + L*0.8) * R.mult * iv.spd)
+    maxHp: Math.round((sp.hp + L*7)   * R.mult * iv.hp * eliteBoost),
+    atk:   Math.round((sp.atk + L*1.8) * R.mult * iv.atk * eliteBoost),
+    def:   Math.round((sp.def + L*1.2) * R.mult * iv.def * eliteBoost),
+    spd:   Math.round((sp.spd + L*0.8) * R.mult * iv.spd * eliteBoost)
   };
 }
 const xpNeed = L => 20 + 4*L*L;
@@ -637,7 +677,7 @@ function addDailyProgress(id,amount=1){
   if(isOpen('tasks')) refreshTasks();
 }
 function defaultState(){
-  const s = {coins:150, gems:3, pets:[], autoSell:[], discovered:['bunny'], equipped:0, teamIds:[], unlockedSlots:1, nextId:1, gear:{swim:false,boots:false,charm:false,goldPotion:0,xpPotion:0,goldUntil:0,xpUntil:0}, opened:[], daily:freshDaily(), stats:{wins:0,caught:0,hatched:0}, adventure:freshAdventure()};
+  const s = {coins:150, gems:3, pets:[], autoSell:[], discovered:['bunny'], equipped:0, teamIds:[], unlockedSlots:1, nextId:1, gear:{swim:false,boots:false,charm:false,goldPotion:0,xpPotion:0,goldUntil:0,xpUntil:0}, opened:[], daily:freshDaily(), stats:{wins:0,caught:0,hatched:0}, adventure:freshAdventure(), elitePlus:{level:1}, eliteTrials:{godlySummoned:false,godlyDefeated:false,streak10x:0,claimed:[],tokens:0}};
   const p = mkPet(s,'bunny',1);
   s.pets.push(p); s.equipped = p.id; s.teamIds=[p.id];
   return s;
@@ -652,13 +692,13 @@ function loadState(){
                  gear:{swim:!!(s.gear&&s.gear.swim),boots:!!(s.gear&&s.gear.boots),charm:!!(s.gear&&s.gear.charm),goldPotion:Math.max(0,Math.floor(+(s.gear&&s.gear.goldPotion)||0)),xpPotion:Math.max(0,Math.floor(+(s.gear&&s.gear.xpPotion)||0)),goldUntil:Math.max(0,+(s.gear&&s.gear.goldUntil)||0),xpUntil:Math.max(0,+(s.gear&&s.gear.xpUntil)||0)},
                  opened:Array.isArray(s.opened)?s.opened.filter(v=>typeof v==='string'):[], autoSell:Array.isArray(s.autoSell)?s.autoSell.filter(v=>RARITY[v]):[], discovered:Array.isArray(s.discovered)?s.discovered.filter(v=>SPECIES[v]):[],
                  daily:s.daily&&typeof s.daily==='object'?s.daily:freshDaily(),
-                 stats:{wins:+(s.stats&&s.stats.wins)||0, caught:+(s.stats&&s.stats.caught)||0, hatched:+(s.stats&&s.stats.hatched)||0}, bonus:s.bonus&&typeof s.bonus==='object'?s.bonus:{}, adventure:normalizeAdventure(s.adventure)};
+                 stats:{wins:+(s.stats&&s.stats.wins)||0, caught:+(s.stats&&s.stats.caught)||0, hatched:+(s.stats&&s.stats.hatched)||0}, bonus:s.bonus&&typeof s.bonus==='object'?s.bonus:{}, adventure:normalizeAdventure(s.adventure), elitePlus:{level:clamp(Math.floor(+(s.elitePlus&&s.elitePlus.level)||1),1,50)}, eliteTrials:{godlySummoned:!!(s.eliteTrials&&s.eliteTrials.godlySummoned),godlyDefeated:!!(s.eliteTrials&&s.eliteTrials.godlyDefeated),streak10x:clamp(Math.floor(+(s.eliteTrials&&s.eliteTrials.streak10x)||0),0,10),claimed:Array.isArray(s.eliteTrials&&s.eliteTrials.claimed)?[...new Set(s.eliteTrials.claimed.filter(x=>['summon','defeat','coins','final'].includes(x)))]:[],tokens:Math.max(0,Math.floor(+(s.eliteTrials&&s.eliteTrials.tokens)||0))}};
     let maxId = 0;
     s.pets.forEach(p=>{
       if(!p || !SPECIES[p.species]) return;
       const iv = p.iv||{};
       const fix = v => clamp(+v||1,0.8,1.2);
-      const pet = {id:+p.id||0, species:p.species, level:clamp(Math.floor(+p.level)||1,1,MAX_LEVEL), xp:Math.max(0,+p.xp||0),
+      const pet = {id:+p.id||0, species:p.species, level:clamp(Math.floor(+p.level)||1,1,MAX_LEVEL), xp:Math.max(0,+p.xp||0), elite:!!p.elite,
                    iv:{hp:fix(iv.hp),atk:fix(iv.atk),def:fix(iv.def),spd:fix(iv.spd)}};
       if(!pet.id || out.pets.some(q=>q.id===pet.id)) pet.id = ++maxId + 100000;
       maxId = Math.max(maxId,pet.id);
@@ -675,6 +715,75 @@ function loadState(){
   }catch(e){ return null; }
 }
 function save(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }catch(e){} }
+function ensureEliteSystems(){
+  if(!state.elitePlus||typeof state.elitePlus!=='object')state.elitePlus={level:1};
+  state.elitePlus.level=clamp(Math.floor(+state.elitePlus.level||1),1,50);
+  if(!state.eliteTrials||typeof state.eliteTrials!=='object')state.eliteTrials={godlySummoned:false,godlyDefeated:false,streak10x:0,claimed:[],tokens:0};
+  const t=state.eliteTrials;
+  t.godlySummoned=!!t.godlySummoned||state.discovered.some(id=>SPECIES[id]&&SPECIES[id].rarity==='goldy')||state.pets.some(p=>SPECIES[p.species]?.rarity==='goldy');
+  t.godlyDefeated=!!t.godlyDefeated;t.streak10x=clamp(Math.floor(+t.streak10x||0),0,10);
+  if(!Array.isArray(t.claimed))t.claimed=[];if(!Number.isFinite(t.tokens))t.tokens=0;t.tokens=Math.max(0,Math.floor(t.tokens));
+  return t;
+}
+function eliteDifficulty(){ensureEliteSystems();return state.elitePlus.level;}
+function minimumWildRarity(level){return level>=50?5:level>=30?4:level>=20?3:level>=10?2:level>=5?1:0;}
+function rarityFloorLabel(level){const floor=RARITY_ORDER[minimumWildRarity(level)];return minimumWildRarity(level)===0?'All rarities': 'No '+RARITY[RARITY_ORDER[minimumWildRarity(level)-1]].name+' or lower';}
+function scaleEnemyForElitePlus(enemy,level){
+  const x=clamp(+level||1,1,50);if(x<=1)return;
+  const hpScale=1+(x-1)*0.12, atkScale=1+(x-1)*0.075, defScale=1+(x-1)*0.07;
+  enemy.max=Math.round(enemy.max*hpScale);enemy.hp=enemy.max;enemy.atk=Math.round(enemy.atk*atkScale);enemy.def=Math.round(enemy.def*defScale);
+}
+function difficultyCoinBoost(level){return clamp(+level||1,1,50);}
+function updateEliteDifficultyUI(){
+  const x=eliteDifficulty(), slider=$('eliteDifficultySlider');
+  if(slider)slider.value=x;
+  if($('eliteDifficultyNumber'))$('eliteDifficultyNumber').textContent=x+'x';
+  if($('eliteDifficultyInfo'))$('eliteDifficultyInfo').textContent=(x===1?'Normal difficulty': 'Elite+ difficulty')+' · '+x+'x battle coins · '+rarityFloorLabel(x);
+  if($('eliteButtonLevel'))$('eliteButtonLevel').textContent=x+'x'+(x===1?' · Normal':' · Elite+');
+}
+function openElitePlus(){updateEliteDifficultyUI();openOverlay('elitePlus');sfx('click');}
+function setEliteDifficulty(value){state.elitePlus.level=clamp(Math.floor(+value||1),1,50);save();updateEliteDifficultyUI();}
+function eliteQuestReady(id){
+  const t=ensureEliteSystems(),c=t.claimed;
+  if(id==='summon')return t.godlySummoned;
+  if(id==='defeat')return c.includes('summon')&&t.godlyDefeated;
+  if(id==='coins')return c.includes('defeat')&&state.coins>=100000;
+  if(id==='final')return c.includes('coins')&&t.streak10x>=10;
+  return false;
+}
+function refreshEliteTrials(){
+  if(!$('eliteTrials'))return;
+  const t=ensureEliteSystems();
+  const rows=[
+    {id:'summon',name:'Quest 1 · Godly Summoner',desc:'Summon or hatch a Godly pet.',progress:t.godlySummoned?1:0,target:1},
+    {id:'defeat',name:'Quest 2 · Godly Hunter',desc:'Defeat a Godly wild pet in battle.',progress:t.godlyDefeated?1:0,target:1},
+    {id:'coins',name:'Quest 3 · Coin Tycoon',desc:'Have 100,000 coins in your wallet.',progress:Math.min(100000,state.coins),target:100000},
+    {id:'final',name:'FINAL QUEST · Elite Win Streak',desc:'Set Elite+ to exactly 10x and win 10 battles in a row. A loss, flee, tame, or different difficulty resets the streak.',progress:t.streak10x,target:10}
+  ];
+  $('eliteTrials').innerHTML='<div class="activity-muted">Elite Tokens: <b>'+t.tokens+'</b> · Use one on a pet in your inventory for +20% to all stats.</div>'+rows.map((q,i)=>{
+    const unlocked=i===0||t.claimed.includes(rows[i-1].id),done=t.claimed.includes(q.id),ready=unlocked&&!done&&eliteQuestReady(q.id),percent=Math.round(q.progress/q.target*100);
+    return '<div class="elite-quest"><strong>'+q.name+'</strong><small>'+(done?'✅ Completed':(!unlocked?'🔒 Complete the previous quest first':q.desc))+'</small><div class="activity-muted">Progress: '+(q.id==='coins'?Math.floor(q.progress).toLocaleString()+' / 100,000':q.progress+' / '+q.target)+'</div><div class="adventure-progress"><i style="width:'+percent+'%"></i></div>'+(done?'<button class="btn gray sm" disabled>✅ Claimed</button>':ready?'<button class="btn green sm" data-claim-elite="'+q.id+'">Claim quest</button>':(!unlocked?'<button class="btn gray sm" disabled>Locked</button>':'<button class="btn gray sm" disabled>In progress</button>'))+'</div>';
+  }).join('')+(t.claimed.includes('final')?'<div class="activity-muted" style="font-weight:900;color:#15803d">🏅 Elite Token earned! Select a pet and use it from the pet details.</div>':'');
+  $('eliteTrials').querySelectorAll('[data-claim-elite]').forEach(b=>b.onclick=()=>claimEliteQuest(b.dataset.claimElite));
+}
+function claimEliteQuest(id){
+  const t=ensureEliteSystems(),order=['summon','defeat','coins','final'],idx=order.indexOf(id);
+  if(idx<0||t.claimed.includes(id)||(idx>0&&!t.claimed.includes(order[idx-1]))||!eliteQuestReady(id))return;
+  t.claimed.push(id);
+  if(id==='final'){t.tokens++;toast('ELITE TOKEN earned! Use it on a pet in your inventory! ⚡');}
+  else toast('Elite Trial completed! Next quest unlocked.');
+  save();refreshEliteTrials();sfx('win');
+}
+function recordGodlySummon(pet){
+  if(pet&&SPECIES[pet.species]?.rarity==='goldy'){ensureEliteSystems().godlySummoned=true;save();if(isOpen('activities'))refreshEliteTrials();}
+}
+function recordGodlyDefeat(enemy){
+  if(enemy&&enemy.rarity==='goldy'){ensureEliteSystems().godlyDefeated=true;save();if(isOpen('activities'))refreshEliteTrials();}
+}
+function recordEliteBattleWin(level){
+  const t=ensureEliteSystems();t.streak10x=level===10?Math.min(10,t.streak10x+1):0;save();if(isOpen('activities'))refreshEliteTrials();
+}
+function resetEliteBattleStreak(){const t=ensureEliteSystems();if(t.streak10x){t.streak10x=0;save();if(isOpen('activities'))refreshEliteTrials();}}
 function addAdventureProgress(key,amount=1){
   if(!state.adventure)state.adventure=freshAdventure();
   const id=state.adventure.activeQuest, quest=ADVENTURE_REGIONS.find(r=>r.id===id);
@@ -752,7 +861,7 @@ function ensureBonus(){
 }
 function openActivities(){ensureBonus();refreshActivities();openOverlay('activities');sfx('click');}
 function refreshActivities(){
-  ensureBonus();
+  ensureBonus();refreshEliteTrials();
   const opened=state.bonus.chests||0;
   $('chestActivity').innerHTML='<div class="activity-muted">Opened today: '+opened+'/3</div><button class="btn yellow" id="openBonusChest" '+(opened>=3?'disabled':'')+'>🎁 Open chest ('+(3-opened)+' left)</button><div class="activity-muted">Typical reward: 100–220 coins</div>';
   $('openBonusChest').onclick=()=>{if((state.bonus.chests||0)>=3)return;const tier=Math.random(),coins=Math.round((tier<.08?220:tier<.35?170:100+Math.floor(Math.random()*41))*goldBoost());state.bonus.chests++;state.coins+=coins;save();updateHUD();refreshActivities();toast('Chest opened! +'+coins+' coins 🪙');sfx('coin');};
@@ -769,12 +878,13 @@ function collectExpedition(i){ensureBonus();const e=state.bonus.expeditions[i];i
 function startBoss(boss){
   if(!boss||B||(anyOverlayOpen()&&!isOpen('activities')))return;ensureBonus();if(state.bonus.bosses[boss.id])return;
   const wild={species:boss.species,level:clamp(boss.level,1,MAX_LEVEL),elite:true,xp:0,iv:{hp:1.2,atk:1.18,def:1.15,spd:1.05}};
-  const enemy=makeFighter(wild,'e',true);enemy.max=Math.round(enemy.max*boss.scale);enemy.hp=enemy.max;enemy.atk=Math.round(enemy.atk*(1+(boss.scale-1)*0.25));enemy.def=Math.round(enemy.def*(1+(boss.scale-1)*0.2));
+  const difficulty=eliteDifficulty();
+  const enemy=makeFighter(wild,'e',true);enemy.max=Math.round(enemy.max*boss.scale);enemy.hp=enemy.max;enemy.atk=Math.round(enemy.atk*(1+(boss.scale-1)*0.25));enemy.def=Math.round(enemy.def*(1+(boss.scale-1)*0.2));scaleEnemyForElitePlus(enemy,difficulty);
   const party=activeTeamPets();
   const fighters=party.map(p=>makeFighter(p,'p',false));
   const leadIndex=Math.max(0,party.findIndex(p=>p.id===state.equipped));
-  B={id:++battleSeq,party:fighters,partyIndex:leadIndex,p:fighters[leadIndex]||makeFighter(equippedPet(),'p',false),e:enemy,wild,busy:true,over:false,boss:{...boss},anim:{p:null,e:null},floats:[],fx:[],log:[],enter:performance.now(),catchAnim:null};
-  $('bResult').classList.remove('show');closeOverlay('activities');openOverlay('battle');sizeBattleCanvas();$('blog').innerHTML='';addLog('👑 '+boss.name+' challenges you!');updateBattleUI();const tok=B.id;sleep(900).then(()=>{if(B&&B.id===tok){B.busy=false;refreshButtons();}});
+  B={id:++battleSeq,party:fighters,partyIndex:leadIndex,p:fighters[leadIndex]||makeFighter(equippedPet(),'p',false),e:enemy,wild,busy:true,over:false,boss:{...boss},difficulty,anim:{p:null,e:null},floats:[],fx:[],log:[],enter:performance.now(),catchAnim:null};
+  $('bResult').classList.remove('show');closeOverlay('activities');openOverlay('battle');sizeBattleCanvas();$('blog').innerHTML='';addLog('⚡ Elite+ '+difficulty+'x · '+difficulty+'x coins. 👑 '+boss.name+' challenges you!');updateBattleUI();const tok=B.id;sleep(900).then(()=>{if(B&&B.id===tok){B.busy=false;refreshButtons();}});
 }
 
 
@@ -1329,6 +1439,7 @@ function updateHUD(){
   $('pname').textContent=sp.name; $('plv').textContent='Lv '+p.level;
   $('pxp').style.width=(p.level>=MAX_LEVEL?100:clamp(p.xp/xpNeed(p.level)*100,0,100))+'%';
   $('petPanel').style.setProperty('--rc',RARITY[sp.rarity].color);
+  if(isOpen('activities'))refreshEliteTrials();
 }
 function drawHudPet(t){
   hudCtx.clearRect(0,0,44,44);
@@ -1388,7 +1499,7 @@ function buyEgg(id){
   const rk=rollRarity(egg.weights);
   const pool=speciesOf(rk,egg.habitat);
   const pet=mkPet(state,pick(pool.length?pool:speciesOf(rk)),1);
-  discoverPet(pet); state.stats.hatched++;
+  discoverPet(pet); state.stats.hatched++; recordGodlySummon(pet);
   pet._autoSold=(state.autoSell||[]).includes(SPECIES[pet.species].rarity);
   if(pet._autoSold){ pet._sellValue=petSellValue(pet); state.coins+=pet._sellValue; }
   else state.pets.push(pet);
@@ -1405,7 +1516,7 @@ function buyEggBatch(id){
   for(let i=0;i<10;i++){
     const rk=rollRarity(egg.weights), pool=speciesOf(rk,egg.habitat);
     const pet=mkPet(state,pick(pool.length?pool:speciesOf(rk)),1);
-    discoverPet(pet); pet._autoSold=(state.autoSell||[]).includes(SPECIES[pet.species].rarity);
+    discoverPet(pet); recordGodlySummon(pet); pet._autoSold=(state.autoSell||[]).includes(SPECIES[pet.species].rarity);
     if(pet._autoSold){pet._sellValue=petSellValue(pet);state.coins+=pet._sellValue;} else state.pets.push(pet);
     pets.push(pet);
   }
@@ -1610,7 +1721,7 @@ function renderPets(){
     const sp=SPECIES[p.species], R=RARITY[sp.rarity];
     const d=document.createElement('button'); d.className='card'+(p.id===selId?' sel':'');
     d.style.setProperty('--rc',R.color);
-    d.innerHTML=(sellSelectMode?'<span class="pickmark">'+(sellSelectedIds.has(p.id)?'✓':'')+'</span>':'')+'<canvas></canvas><div class="cn">'+sp.name+'</div><div class="cl">Lv '+p.level+'</div>'+(p.id===state.equipped?'<span class="badge">⭐</span>':'');
+    d.innerHTML=(sellSelectMode?'<span class="pickmark">'+(sellSelectedIds.has(p.id)?'✓':'')+'</span>':'')+'<canvas></canvas><div class="cn">'+sp.name+(p.elite?' ⚡':'')+'</div><div class="cl">'+(p.elite?'ELITE · ':'')+'Lv '+p.level+'</div>'+(p.id===state.equipped?'<span class="badge">⭐</span>':'');
     if(sellSelectedIds.has(p.id))d.classList.add('marked');
     const c=setupCanvas(d.querySelector('canvas'),72,72);
     drawPet(c,p.species,36,40,40,0,{still:true,noShadow:true});
@@ -1644,13 +1755,14 @@ function renderDetail(){
   const sp=SPECIES[p.species], R=RARITY[sp.rarity], st=petStats(p), sk=sp.skill, eq=p.id===state.equipped, inTeam=(state.teamIds||[state.equipped]).includes(p.id), need=xpNeed(p.level);
   const bar=(l,v,mx,col)=>'<div class="stat"><span>'+l+'</span><div class="sbar"><i style="width:'+clamp(v/mx*100,4,100)+'%;background:'+col+'"></i></div><b>'+v+'</b></div>';
   box.style.setProperty('--rc',R.color);
-  box.innerHTML='<canvas id="dCanvas"></canvas><h2>'+sp.name+'</h2><span class="chip" style="background:'+R.color+'">'+R.name+'</span>'+
+  box.innerHTML='<canvas id="dCanvas"></canvas><h2>'+sp.name+'</h2><span class="chip" style="background:'+R.color+'">'+R.name+'</span>'+(p.elite?'<div style="margin-top:5px"><span class="elite-tag">⚡ ELITE PET · +20% STATS</span></div>':'')+
     '<div class="lvl">Level '+p.level+(p.level>=MAX_LEVEL?' (MAX)':'')+'</div>'+
     '<div class="xpbar"><i style="width:'+(p.level>=MAX_LEVEL?100:clamp(p.xp/need*100,0,100))+'%"></i><span>'+(p.level>=MAX_LEVEL?'MAX':p.xp+' / '+need+' XP')+'</span></div>'+
     bar('❤️HP',st.maxHp,400,'linear-gradient(#86efac,#16a34a)')+bar('⚔️ATK',st.atk,120,'linear-gradient(#fca5a5,#dc2626)')+
     bar('🛡️DEF',st.def,80,'linear-gradient(#93c5fd,#2563eb)')+bar('💨SPD',st.spd,60,'linear-gradient(#fde68a,#f59e0b)')+
     '<div class="skill">✨ <b>'+sk.name+'</b><br><small>'+SKILLS[sk.type].desc+'</small></div>'+
     '<div class="skill">⚔️ Battle Team: '+(state.teamIds||[state.equipped]).length+'/'+(state.unlockedSlots||1)+' slots · '+(inTeam?'In team':'Not in team')+'</div>'+
+    (state.eliteTrials&&state.eliteTrials.tokens>0&&!p.elite?'<button class="btn purple sm" id="makeEliteBtn">⚡ Use Elite Token ('+state.eliteTrials.tokens+')</button>': '')+
     '<div class="dbtns"><button class="btn green" id="eqBtn" '+(eq?'disabled':'')+'>'+(eq?'⭐ Equipped':'Equip')+'</button>'+
     '<button class="btn blue sm" id="teamBtn" '+((!inTeam&&(state.teamIds||[state.equipped]).length>=(state.unlockedSlots||1))?'disabled':'')+'>'+(inTeam?'Remove from Team':'Add to Team')+'</button>'+
     '<button class="btn red sm" id="relBtn" '+((eq||state.pets.length<=1)?'disabled':'')+'>'+(releaseArm===p.id?'Sure?':'Release')+'</button></div>';
@@ -1659,6 +1771,7 @@ function renderDetail(){
     state.equipped=p.id; if(!state.teamIds.includes(p.id)){if(state.teamIds.length>=(state.unlockedSlots||1))state.teamIds[state.teamIds.length-1]=p.id;else state.teamIds.push(p.id);} releaseArm=null; save(); updateHUD(); sfx('coin'); toast('Equipped '+sp.name+'!'); renderPets();
   };
   $('teamBtn').onclick=()=>setTeamPet(p.id,!inTeam);
+  const eliteBtn=$('makeEliteBtn');if(eliteBtn)eliteBtn.onclick=()=>{const t=ensureEliteSystems();if(!t.tokens||p.elite)return;t.tokens--;p.elite=true;save();renderPets();toast(sp.name+' is now ELITE! +20% to all stats! ⚡');sfx('win');};
   $('relBtn').onclick=()=>{
     if(releaseArm!==p.id){ releaseArm=p.id; renderDetail(); return; }
     const refund=petSellValue(p);
@@ -1684,14 +1797,16 @@ function sizeBattleCanvas(){
   bdpr=Math.min(window.devicePixelRatio||1,2);
   bc.width=Math.round(bw*bdpr); bc.height=Math.round(bh*bdpr);
 }
-function makeWild(level,habitat){
+function makeWild(level,habitat,difficulty=1){
   const weights={common:48,uncommon:25,rare:15,epic:7.5,legendary:3.2,mythic:1.6,goldy:0.45,emerald:0.2,celestial:0.05};
   if(state.gear.charm){
     weights.common*=0.78;
     ['rare','epic','legendary','mythic','goldy','emerald','celestial'].forEach(k=>weights[k]*=1.28);
   }
+  const floor=minimumWildRarity(difficulty);
+  RARITY_ORDER.forEach((k,i)=>{if(i<floor)weights[k]=0;});
   const rk=rollRarity(weights), pool=speciesOf(rk,habitat);
-  const elite=Math.random()<0.045;
+  const elite=Math.random()<Math.min(0.22,0.045+(difficulty-1)*0.003);
   return {species:pick(pool.length?pool:speciesOf(rk)),level:clamp(level+(elite?1:0),1,MAX_LEVEL),elite,xp:0,iv:{hp:rollIV(),atk:rollIV(),def:rollIV(),spd:rollIV()}};
 }
 function makeFighter(pet,side,wild){
@@ -1746,18 +1861,19 @@ function refreshButtons(){
 
 function startBattle(){
   if(B||anyOverlayOpen()) return;
-  const me=equippedPet();
+  const me=equippedPet(),difficulty=eliteDifficulty();
   const habitat=map[player.ty]&&map[player.ty][player.tx]===T.WATER?'water':'land';
-  const wild=makeWild(clamp(me.level+randInt(-1,2),1,MAX_LEVEL),habitat);
+  const wild=makeWild(clamp(me.level+randInt(-1,2),1,MAX_LEVEL),habitat,difficulty);
+  const enemy=makeFighter(wild,'e',true);scaleEnemyForElitePlus(enemy,difficulty);
   const party=activeTeamPets();
   const fighters=party.map(p=>makeFighter(p,'p',false));
   const leadIndex=Math.max(0,party.findIndex(p=>p.id===me.id));
-  B={id:++battleSeq,party:fighters,partyIndex:leadIndex,p:fighters[leadIndex]||makeFighter(me,'p',false),e:makeFighter(wild,'e',true),wild,busy:true,over:false,
+  B={id:++battleSeq,party:fighters,partyIndex:leadIndex,p:fighters[leadIndex]||makeFighter(me,'p',false),e:enemy,wild,busy:true,over:false,difficulty,
      anim:{p:null,e:null},floats:[],fx:[],log:[],enter:performance.now(),catchAnim:null};
   $('bResult').classList.remove('show');
   openOverlay('battle'); sizeBattleCanvas();
   $('blog').innerHTML='';
-  addLog('A wild '+B.e.name+' appeared!');
+  addLog('⚡ Elite+ '+difficulty+'x · '+difficulty+'x coins. A wild '+B.e.name+' appeared!');
   updateBattleUI();
   const tok=B.id;
   sleep(900).then(()=>{ if(B&&B.id===tok){ B.busy=false; refreshButtons(); } });
@@ -1787,7 +1903,8 @@ function rewardsFor(e){
   const R=RARITY[e.rarity]||RARITY.common;
   const levelScale=1+Math.max(0,e.level-1)*0.055;
   const bonus=e.elite?2:1;
-  const coins=Math.round((18+e.level*6)*R.mult*levelScale*rand(0.95,1.05)*bonus*goldBoost());
+  const difficulty=B&&B.difficulty?B.difficulty:1;
+  const coins=Math.round((18+e.level*6)*R.mult*levelScale*rand(0.95,1.05)*bonus*goldBoost()*difficultyCoinBoost(difficulty));
   const xp=Math.round((12+e.level*6)*R.mult*levelScale*bonus*xpBoost());
   return {coins,xp};
 }
@@ -1851,7 +1968,7 @@ async function playerAct(kind){
     }
     else if(kind==='run'){
       addLog('You try to run away...'); await sleep(550); if(!same()) return;
-      if(Math.random()<0.8){ addLog('Got away safely!'); B.over=true; await sleep(600); if(same()) closeBattle(false); return; }
+      if(Math.random()<0.8){ addLog('Got away safely!'); B.over=true; resetEliteBattleStreak(); await sleep(600); if(same()) closeBattle(false); return; }
       addLog("Couldn't escape!"); await sleep(450);
     }
     if(!same()) return;
@@ -1876,7 +1993,7 @@ async function tryCatch(){
   B.catchAnim={start:performance.now(),result:null};
   await sleep(1750); if(!same()) return false;
   if(Math.random()<ch){
-    B.catchAnim.result='ok'; B.over=true; sfx('catch'); addFx('e','catch');
+    B.catchAnim.result='ok'; B.over=true; resetEliteBattleStreak(); sfx('catch'); addFx('e','catch');
     const np=mkPet(state,e.pet.species,e.pet.level); np.iv=e.pet.iv;
     state.pets.push(np); discoverPet(np); state.stats.caught++;
     addDailyProgress('caught'); addAdventureProgress('catches');
@@ -1905,9 +2022,10 @@ async function victory(){
   B.anim.e={type:'faint',start:performance.now(),dur:700};
   await sleep(850); if(!same()) return;
   const R=RARITY[e.rarity], rw=rewardsFor(e);
-  if(B.boss){rw.coins=Math.round(B.boss.coins*goldBoost());rw.xp=Math.round(rw.xp*1.5);state.bonus.bosses[B.boss.id]=true;const unlock=B.boss.id==='forest'?2:(B.boss.id==='ocean'?3:3);if((state.unlockedSlots||1)<unlock){state.unlockedSlots=unlock;addLog('🔓 Battle team expanded! '+unlock+' pet slots unlocked.');}}
+  if(B.boss){rw.coins=Math.round(B.boss.coins*goldBoost()*difficultyCoinBoost(B.difficulty));rw.xp=Math.round(rw.xp*1.5);state.bonus.bosses[B.boss.id]=true;const unlock=B.boss.id==='forest'?2:(B.boss.id==='ocean'?3:3);if((state.unlockedSlots||1)<unlock){state.unlockedSlots=unlock;addLog('🔓 Battle team expanded! '+unlock+' pet slots unlocked.');}}
   let gems=0; if(Math.random()<R.gemChance) gems=R.gemAmt;
   state.coins+=rw.coins; state.gems+=gems; state.stats.wins++;
+  recordGodlyDefeat(e);recordEliteBattleWin(B.difficulty||1);
   addDailyProgress('wins'); addAdventureProgress('wins');
   if(B.boss)addAdventureProgress('bosses');
   const teamFighters=B.party&&B.party.length?B.party:[B.p];
@@ -1925,7 +2043,7 @@ async function victory(){
 }
 async function defeat(){
   const tok=B.id, same=()=>B&&B.id===tok;
-  B.over=true; addLog(nm(B.p)+' fainted!'); sfx('lose');
+  B.over=true; resetEliteBattleStreak(); addLog(nm(B.p)+' fainted!'); sfx('lose');
   B.anim.p={type:'faint',start:performance.now(),dur:700};
   await sleep(850); if(!same()) return;
   const lost=Math.min(state.coins,Math.round(state.coins*0.1));
@@ -2070,7 +2188,7 @@ window.addEventListener('keydown',e=>{
   if(d){ if(!anyOverlayOpen()){ e.preventDefault(); pressDir(d); } return; }
   if(e.repeat) return;
     if(e.code==='Escape'){
-    if(isOpen('shop')) closeOverlay('shop'); else if(isOpen('pets')) closeOverlay('pets'); else if(isOpen('gearShop')) closeOverlay('gearShop'); else if(isOpen('tasks')) closeOverlay('tasks'); else if(isOpen('activities')) closeOverlay('activities'); else if(isOpen('adventure')) closeOverlay('adventure');
+    if(isOpen('shop')) closeOverlay('shop'); else if(isOpen('pets')) closeOverlay('pets'); else if(isOpen('gearShop')) closeOverlay('gearShop'); else if(isOpen('tasks')) closeOverlay('tasks'); else if(isOpen('activities')) closeOverlay('activities'); else if(isOpen('adventure')) closeOverlay('adventure'); else if(isOpen('elitePlus')) closeOverlay('elitePlus');
     return;
   }
   if(e.code==='KeyB'&&!anyOverlayOpen()) startBattle();
@@ -2101,11 +2219,14 @@ $('btnGear').onclick=openGearShop;
 $('btnTasks').onclick=openTasks;
 $('btnActivities').onclick=openActivities;
 $('btnAdventure').onclick=openAdventure;
+$('btnElitePlus').onclick=openElitePlus;
+$('eliteDifficultySlider').oninput=e=>{const x=clamp(Math.floor(+e.target.value||1),1,50);state.elitePlus.level=x;updateEliteDifficultyUI();};
+$('eliteDifficultySlider').onchange=e=>setEliteDifficulty(e.target.value);
 $('btnPets').onclick=openPets;
 $('petPanel').onclick=openPets;
 $('btnBattle').onclick=()=>{ if(!anyOverlayOpen()){ sfx('encounter'); startBattle(); } };
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{ closeOverlay(b.dataset.close); sfx('click'); });
-['shop','pets','gearShop','tasks','activities','adventure'].forEach(id=>$(id).addEventListener('pointerdown',e=>{ if(e.target===$(id)) closeOverlay(id); }));
+['shop','pets','gearShop','tasks','activities','adventure','elitePlus'].forEach(id=>$(id).addEventListener('pointerdown',e=>{ if(e.target===$(id)) closeOverlay(id); }));
 $('hBtn').onclick=()=>{ hatchTok++; closeOverlay('hatch'); $('hcanvas').style.display='block'; $('hBtn').textContent='Awesome!'; refreshShop(); updateHUD(); sfx('click'); };
 $('bAttack').onclick=()=>playerAct('attack');
 $('bSpecial').onclick=()=>playerAct('special');
@@ -2147,7 +2268,7 @@ state=loadState()||defaultState();
 if(!state.adventure)state.adventure=freshAdventure();
 ensureDailyTasks();
 ensureBonus();
-buildMap(); resetPlayer(); resizeWorld(); updateHUD(); save();
+buildMap(); resetPlayer(); resizeWorld(); updateHUD(); updateEliteDifficultyUI(); save();
 setTimeout(()=>toast('Welcome to the expanded world! Find wild pets, treasure and new regions!'),400);
 setTimeout(()=>{ const h=$('hint'); if(h){ h.style.transition='opacity 1s'; h.style.opacity='0'; } },9000);
 requestAnimationFrame(frame);
