@@ -94,6 +94,7 @@ button{font-family:inherit}
 .egg-actions{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .egg-actions .btn{width:100%;min-width:0;padding:8px 4px;font-size:13px}
 .egg-actions .btn small{font-size:10px}
+.auto-sell-box{width:100%;background:#eff6ff;border:2px solid #bfdbfe;border-radius:12px;padding:9px;text-align:left;color:#1e293b}.auto-sell-title{font-size:14px;font-weight:900;margin-bottom:6px}.auto-sell-options{display:flex;flex-wrap:wrap;gap:6px}.auto-sell-options label{display:flex;align-items:center;gap:4px;background:#fff;border:1px solid #cbd5e1;border-radius:99px;padding:4px 8px;font-size:12px}.auto-sell-options input{accent-color:#16a34a}
 .gear-card p{margin:0;color:#475569;font-size:13px;line-height:1.35;min-height:48px}
 .gear-card .gear-icon{font-size:42px;line-height:1.1}
 
@@ -117,6 +118,9 @@ button{font-family:inherit}
 .card canvas{width:72px;height:72px}
 .card .cn{font-size:13px}.card .cl{font-size:11px;color:#64748b}
 .card .badge{position:absolute;top:-8px;right:-6px;font-size:16px}
+.card .pickmark{position:absolute;top:4px;left:5px;width:20px;height:20px;border-radius:6px;background:#fff;border:2px solid #64748b;color:#16a34a;font-size:14px;line-height:16px}
+.card.marked{outline:3px solid #f59e0b}
+.inventory-tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.inventory-tools .btn{flex:1;min-width:105px}
 .detail canvas{width:150px;height:150px}
 .detail h2{margin:0;font-size:24px;color:#1e293b}
 .detail .lvl{margin:4px 0;font-size:15px}
@@ -231,7 +235,8 @@ button{font-family:inherit}
   <div class="sheet">
     <div class="sh-head"><span>🥚 Egg Shop</span><button class="x" data-close="shop">✕</button></div>
     <div class="sh-body">
-      <div class="eggs" id="eggList"></div>
+      <div class="auto-sell-box"><div class="auto-sell-title">🪙 Auto-sell unwanted pets</div><div class="auto-sell-options" id="autoSellOptions"></div><small style="display:block;color:#64748b;margin-top:6px">Selected rarities are sold automatically when they hatch. Your Collection still records them!</small></div>
+      <div class="eggs" id="eggList" style="margin-top:10px"></div>
       <p class="hint">All eggs can hatch every rarity, even Celestial. Opening 10 eggs at once costs 10% less!</p>
     </div>
   </div>
@@ -281,7 +286,7 @@ button{font-family:inherit}
     <div class="sh-head"><span id="petsHeading">🐾 My Pets <small id="petCount"></small></span><button class="x" data-close="pets">✕</button></div>
     <div class="sh-body">
       <div class="collection-top"><span id="collectionProgress" class="hint" style="margin:0"></span><button class="btn purple sm" id="collectionToggle">📖 Collection</button></div>
-      <div class="pets-layout" id="inventoryView"><div class="detail" id="petDetail"></div><div class="grid" id="petGrid"></div></div>
+      <div id="inventoryView"><div class="inventory-tools"><button class="btn purple sm" id="selectSellBtn">☑️ Select to Sell</button><button class="btn gray sm" id="selectAllSellBtn" style="display:none">Select All</button><button class="btn red sm" id="sellSelectedBtn" style="display:none">Sell Selected (0)</button></div><div class="pets-layout"><div class="detail" id="petDetail"></div><div class="grid" id="petGrid"></div></div></div>
       <div id="collectionView" style="display:none"><div class="collection-grid" id="collectionGrid"></div></div>
     </div>
     <div class="sh-foot"><span id="statsLine"></span><button class="btn gray sm" id="resetBtn">Reset Save</button></div>
@@ -579,7 +584,7 @@ function addDailyProgress(id,amount=1){
   if(isOpen('tasks')) refreshTasks();
 }
 function defaultState(){
-  const s = {coins:150, gems:3, pets:[], discovered:['bunny'], equipped:0, nextId:1, gear:{swim:false,boots:false,charm:false}, opened:[], daily:freshDaily(), stats:{wins:0,caught:0,hatched:0}};
+  const s = {coins:150, gems:3, pets:[], autoSell:[], discovered:['bunny'], equipped:0, nextId:1, gear:{swim:false,boots:false,charm:false}, opened:[], daily:freshDaily(), stats:{wins:0,caught:0,hatched:0}};
   const p = mkPet(s,'bunny',1);
   s.pets.push(p); s.equipped = p.id;
   return s;
@@ -592,7 +597,7 @@ function loadState(){
     if(!s || !Array.isArray(s.pets)) return null;
     const out = {coins:Math.max(0,+s.coins||0), gems:Math.max(0,+s.gems||0), pets:[], equipped:0, nextId:1,
                  gear:{swim:!!(s.gear&&s.gear.swim),boots:!!(s.gear&&s.gear.boots),charm:!!(s.gear&&s.gear.charm)},
-                 opened:Array.isArray(s.opened)?s.opened.filter(v=>typeof v==='string'):[], discovered:Array.isArray(s.discovered)?s.discovered.filter(v=>SPECIES[v]):[],
+                 opened:Array.isArray(s.opened)?s.opened.filter(v=>typeof v==='string'):[], autoSell:Array.isArray(s.autoSell)?s.autoSell.filter(v=>RARITY[v]):[], discovered:Array.isArray(s.discovered)?s.discovered.filter(v=>SPECIES[v]):[],
                  daily:s.daily&&typeof s.daily==='object'?s.daily:freshDaily(),
                  stats:{wins:+(s.stats&&s.stats.wins)||0, caught:+(s.stats&&s.stats.caught)||0, hatched:+(s.stats&&s.stats.hatched)||0}, bonus:s.bonus&&typeof s.bonus==='object'?s.bonus:{}};
     let maxId = 0;
@@ -1203,6 +1208,8 @@ function formatOdds(value){
   return String(Number(value.toFixed(4)));
 }
 function refreshShop(){
+  const autoBox=$('autoSellOptions');
+  if(autoBox){ autoBox.innerHTML=RARITY_ORDER.map(k=>'<label><input type="checkbox" data-auto-sell="'+k+'" '+((state.autoSell||[]).includes(k)?'checked':'')+'> '+RARITY[k].name+'</label>').join(''); autoBox.querySelectorAll('input').forEach(ch=>ch.onchange=()=>{state.autoSell=Array.from(autoBox.querySelectorAll('input:checked')).map(x=>x.dataset.autoSell);save();}); }
   const list=$('eggList'); list.innerHTML=''; shopCanvases=[];
   EGGS.forEach((egg,i)=>{
     const card=document.createElement('div'); card.className='egg-card';
@@ -1238,7 +1245,10 @@ function buyEgg(id){
   const rk=rollRarity(egg.weights);
   const pool=speciesOf(rk,egg.habitat);
   const pet=mkPet(state,pick(pool.length?pool:speciesOf(rk)),1);
-  state.pets.push(pet); discoverPet(pet); state.stats.hatched++;
+  discoverPet(pet); state.stats.hatched++;
+  pet._autoSold=(state.autoSell||[]).includes(SPECIES[pet.species].rarity);
+  if(pet._autoSold){ pet._sellValue=petSellValue(pet); state.coins+=pet._sellValue; }
+  else state.pets.push(pet);
   addDailyProgress('hatched');
   save(); updateHUD(); refreshShop();
   runHatch(pet,egg);
@@ -1252,7 +1262,9 @@ function buyEggBatch(id){
   for(let i=0;i<10;i++){
     const rk=rollRarity(egg.weights), pool=speciesOf(rk,egg.habitat);
     const pet=mkPet(state,pick(pool.length?pool:speciesOf(rk)),1);
-    pets.push(pet); state.pets.push(pet); discoverPet(pet);
+    discoverPet(pet); pet._autoSold=(state.autoSell||[]).includes(SPECIES[pet.species].rarity);
+    if(pet._autoSold){pet._sellValue=petSellValue(pet);state.coins+=pet._sellValue;} else state.pets.push(pet);
+    pets.push(pet);
   }
   state.stats.hatched+=10; addDailyProgress('hatched',10);
   save(); updateHUD(); refreshShop(); runBatchHatch(pets,egg);
@@ -1265,7 +1277,7 @@ function showBatchHatch(pets,egg){
   $('hTitle').textContent='10 '+egg.name+'s opened!';
   $('hInfo').innerHTML='<div class="batch-results">'+pets.map(p=>{
     const sp=SPECIES[p.species], R=RARITY[sp.rarity];
-    return '<div class="batch-pet" style="--rc:'+R.color+';border-color:'+R.color+'"><div class="pet-emoji">'+sp.emoji+'</div><strong>'+sp.name+'</strong><span class="chip" style="background:'+R.color+'">'+R.name+'</span></div>';
+    return '<div class="batch-pet" style="--rc:'+R.color+';border-color:'+R.color+'"><div class="pet-emoji">'+sp.emoji+'</div><strong>'+sp.name+'</strong><span class="chip" style="background:'+R.color+'">'+R.name+'</span>'+(p._autoSold?'<small style="display:block;color:#16a34a;font-weight:900">🪙 Auto-sold +'+p._sellValue+'</small>':'')+'</div>';
   }).join('')+'</div>';
   $('hBtn').textContent='Awesome!'; $('hBtn').style.visibility='visible';
 }
@@ -1357,7 +1369,7 @@ function runHatch(pet,egg){
         const st=petStats(pet);
         $('hInfo').innerHTML='<div style="font-size:22px">'+sp.emoji+' '+sp.name+'</div><span class="chip" style="background:'+R.color+'">'+R.name+'</span>'+
           '<div style="margin-top:6px">❤️ '+st.maxHp+' &nbsp; ⚔️ '+st.atk+' &nbsp; 🛡️ '+st.def+' &nbsp; 💨 '+st.spd+'</div>'+
-          '<div style="font-size:13px;color:#64748b;margin-top:2px">✨ '+sp.skill.name+'</div>';
+          '<div style="font-size:13px;color:#64748b;margin-top:2px">✨ '+sp.skill.name+'</div>'+(pet._autoSold?'<div style="margin-top:7px;color:#16a34a;font-weight:900">🪙 Auto-sold! +'+pet._sellValue+' coins</div>':'');
         $('hBtn').style.visibility='visible';
         const cols=[R.color,'#fde047','#ffffff','#fb7185','#34d399','#60a5fa'];
         for(let i=0;i<44;i++){ const a=rand(0,Math.PI*2), sp_=rand(120,320); conf.push({x:140,y:140,vx:Math.cos(a)*sp_,vy:Math.sin(a)*sp_-120,col:pick(cols),s:rand(4,8),r:rand(0,6)}); }
@@ -1405,7 +1417,9 @@ function openTasks(){ ensureDailyTasks(); refreshTasks(); openOverlay('tasks'); 
 /* =====================================================================
    PETS INVENTORY
 ===================================================================== */
+function petSellValue(p){const sp=SPECIES[p.species],R=RARITY[sp.rarity];return Math.round(25*R.mult*(1+p.level*0.3));}
 let selId=null, releaseArm=null, resetArm=false, detailCtx=null, detailPet=null;
+let sellSelectMode=false, sellSelectedIds=new Set();
 let collectionMode=false;
 function renderCollection(){
   const found=new Set(state.discovered||state.pets.map(p=>p.species));
@@ -1435,14 +1449,34 @@ function renderPets(){
     const sp=SPECIES[p.species], R=RARITY[sp.rarity];
     const d=document.createElement('button'); d.className='card'+(p.id===selId?' sel':'');
     d.style.setProperty('--rc',R.color);
-    d.innerHTML='<canvas></canvas><div class="cn">'+sp.name+'</div><div class="cl">Lv '+p.level+'</div>'+(p.id===state.equipped?'<span class="badge">⭐</span>':'');
+    d.innerHTML=(sellSelectMode?'<span class="pickmark">'+(sellSelectedIds.has(p.id)?'✓':'')+'</span>':'')+'<canvas></canvas><div class="cn">'+sp.name+'</div><div class="cl">Lv '+p.level+'</div>'+(p.id===state.equipped?'<span class="badge">⭐</span>':'');
+    if(sellSelectedIds.has(p.id))d.classList.add('marked');
     const c=setupCanvas(d.querySelector('canvas'),72,72);
     drawPet(c,p.species,36,40,40,0,{still:true,noShadow:true});
-    d.onclick=()=>{ selId=p.id; releaseArm=null; sfx('click'); renderPets(); };
+    d.onclick=()=>{ if(sellSelectMode){if(p.id===state.equipped){toast('You cannot sell your equipped pet!');return;} if(sellSelectedIds.has(p.id))sellSelectedIds.delete(p.id);else sellSelectedIds.add(p.id);refreshSellTools();renderPets();return;} selId=p.id; releaseArm=null; sfx('click'); renderPets(); };
     grid.appendChild(d);
   });
   renderDetail();
 }
+function refreshSellTools(){
+  const a=$('selectSellBtn'), all=$('selectAllSellBtn'), sell=$('sellSelectedBtn');
+  if(!a)return;
+  a.textContent=sellSelectMode?'✖ Cancel Selection':'☑️ Select to Sell';
+  all.style.display=sellSelectMode?'flex':'none'; sell.style.display=sellSelectMode?'flex':'none';
+  sell.textContent='Sell Selected ('+sellSelectedIds.size+')';
+  all.textContent='Select All';
+}
+function sellSelectedPets(){
+  const chosen=state.pets.filter(p=>sellSelectedIds.has(p.id)&&p.id!==state.equipped);
+  if(!chosen.length){toast('Select pets to sell first!');return;}
+  let total=0;chosen.forEach(p=>total+=petSellValue(p));
+  const ids=new Set(chosen.map(p=>p.id));state.pets=state.pets.filter(p=>!ids.has(p.id));state.coins+=total;
+  sellSelectedIds.clear();sellSelectMode=false;selId=state.equipped;save();updateHUD();renderPets();refreshSellTools();toast('Sold '+chosen.length+' pets for '+total+' 🪙!');sfx('coin');
+}
+$('selectSellBtn').onclick=()=>{sellSelectMode=!sellSelectMode;sellSelectedIds.clear();releaseArm=null;refreshSellTools();renderPets();};
+$('selectAllSellBtn').onclick=()=>{state.pets.forEach(p=>{if(p.id!==state.equipped)sellSelectedIds.add(p.id);});refreshSellTools();renderPets();};
+$('sellSelectedBtn').onclick=sellSelectedPets;
+
 function renderDetail(){
   const p=state.pets.find(x=>x.id===selId), box=$('petDetail');
   if(!p){ box.innerHTML=''; detailPet=null; return; }
@@ -1463,7 +1497,7 @@ function renderDetail(){
   };
   $('relBtn').onclick=()=>{
     if(releaseArm!==p.id){ releaseArm=p.id; renderDetail(); return; }
-    const refund=Math.round(25*R.mult*(1+p.level*0.3));
+    const refund=petSellValue(p);
     state.pets=state.pets.filter(x=>x.id!==p.id); state.coins+=refund; releaseArm=null; selId=state.equipped;
     save(); updateHUD(); toast('Released '+sp.name+' (+'+refund+' 🪙)'); sfx('coin'); renderPets();
   };
@@ -1879,7 +1913,7 @@ document.querySelectorAll('.dp[data-dir]').forEach(b=>{
 
 function openShop(){ refreshShop(); openOverlay('shop'); sfx('click'); }
 function openGearShop(){ refreshGearShop(); openOverlay('gearShop'); sfx('click'); }
-function openPets(){ selId=state.equipped; releaseArm=null; resetArm=false; collectionMode=false; $('resetBtn').textContent='Reset Save'; setCollectionMode(false); renderPets(); openOverlay('pets'); sfx('click'); }
+function openPets(){ selId=state.equipped; releaseArm=null; resetArm=false; sellSelectMode=false; sellSelectedIds.clear(); refreshSellTools(); collectionMode=false; $('resetBtn').textContent='Reset Save'; setCollectionMode(false); renderPets(); openOverlay('pets'); sfx('click'); }
 $('collectionToggle').onclick=()=>{setCollectionMode(!collectionMode);sfx('click');};
 $('btnShop').onclick=openShop;
 $('btnGear').onclick=openGearShop;
