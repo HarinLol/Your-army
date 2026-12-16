@@ -96,7 +96,20 @@ button{font-family:inherit}
 .egg-actions .btn small{font-size:10px}
 .auto-sell-box{width:100%;background:#eff6ff;border:2px solid #bfdbfe;border-radius:12px;padding:9px;text-align:left;color:#1e293b}.auto-sell-title{font-size:14px;font-weight:900;margin-bottom:6px}.auto-sell-options{display:flex;flex-wrap:wrap;gap:6px}.auto-sell-options label{display:flex;align-items:center;gap:4px;background:#fff;border:1px solid #cbd5e1;border-radius:99px;padding:4px 8px;font-size:12px}.auto-sell-options input{accent-color:#16a34a}
 .gear-card p{margin:0;color:#475569;font-size:13px;line-height:1.35;min-height:48px}
-.gear-card .gear-icon{font-size:42px;line-height:1.1}
+ .gear-card .gear-icon{font-size:42px;line-height:1.1}
+/* adventure */
+.adventure-intro{margin:0 0 10px;color:#475569;font-size:13px;line-height:1.4}
+.adventure-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.adventure-card{background:linear-gradient(#fff,#eff6ff);border:3px solid #bfdbfe;border-bottom-width:6px;border-radius:16px;padding:11px;color:#1e293b;display:flex;flex-direction:column;gap:7px}
+.adventure-card.locked{opacity:.62;filter:grayscale(.7)}
+.adventure-card h3{margin:0;font-size:18px;display:flex;align-items:center;gap:7px}
+.adventure-card p{margin:0;color:#475569;font-size:12px;line-height:1.35}
+.adventure-npc{font-weight:900;color:#1d4ed8;font-size:13px}
+.adventure-progress{height:10px;border-radius:99px;background:#dbeafe;overflow:hidden}
+.adventure-progress i{height:100%;display:block;background:linear-gradient(90deg,#34d399,#059669)}
+.adventure-card .btn{width:100%;margin-top:2px}
+.adventure-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:auto}
+.adventure-actions .btn{font-size:13px;padding:8px 5px}
 
 /* pets inventory */
 .pets-layout{display:grid;grid-template-columns:1fr 270px;gap:12px;align-items:start}
@@ -225,6 +238,7 @@ button{font-family:inherit}
     <button class="btn purple" id="btnGear">🛠️ Gear Shop</button>
     <button class="btn green" id="btnTasks">🎯 Gem Tasks</button>
     <button class="btn yellow" id="btnActivities">🪙 Coin Activities</button>
+    <button class="btn green" id="btnAdventure">🧭 Adventure</button>
   </div>
 </div>
 
@@ -276,6 +290,18 @@ button{font-family:inherit}
         <section class="activity-card"><h3>👑 Boss Battles</h3><p>Challenge a boss once per day. Stronger bosses give bigger rewards.</p><div id="bossActivity"></div></section>
         <section class="activity-card"><h3>🧭 Pet Expeditions</h3><p>Send one of your pets away for 5 minutes. It returns with coins based on its level and rarity.</p><div id="expeditionActivity"></div></section>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- Adventure -->
+<div class="overlay" id="adventure">
+  <div class="sheet">
+    <div class="sh-head"><span>🧭 Adventure Journal</span><button class="x" data-close="adventure">✕</button></div>
+    <div class="sh-body">
+      <p class="adventure-intro">Explore new regions, meet local guides, and complete their quests. Travel to a region to find its NPC. Quest progress is saved and counts while you explore.</p>
+      <div id="adventureSummary" class="hint" style="margin:0 0 10px"></div>
+      <div class="adventure-grid" id="adventureRegions"></div>
     </div>
   </div>
 </div>
@@ -334,6 +360,7 @@ button{font-family:inherit}
       <button class="btn purple" id="bSpecial"><b>✨ Special</b><small></small></button>
       <button class="btn green" id="bCatch"><b>🔮 Tame</b><small></small></button>
       <button class="btn gray" id="bRun"><b>🏃 Run</b><small>80% escape</small></button>
+      <button class="btn blue" id="bSwitch" style="display:none"><b>🔄 Switch</b><small>Change active pet</small></button>
     </div>
   </div>
 </div>
@@ -520,6 +547,8 @@ const EGGS = [
   {id:'celestial',name:'Celestial Egg',cost:120,cur:'gems',style:'celestial',weights:{common:0.5,uncommon:1,rare:2.5,epic:6,legendary:12,mythic:20,goldy:22,emerald:20,celestial:16}}
 ];
 const GEARS = [
+  {id:'goldPotion',name:'Gold Potion',icon:'🪙🧪',cost:10000,cur:'coins',desc:'A consumable potion. Use it for 10 minutes of 2x coins.'},
+  {id:'xpPotion',name:'XP Potion',icon:'⭐🧪',cost:10000,cur:'coins',desc:'A consumable potion. Use it for 10 minutes of 2x battle XP.'},
   {id:'swim',name:'Diver Kit',icon:'🤿',cost:900,cur:'coins',desc:'Unlocks swimming. Explore ponds and the sea to find special aquatic pets.'},
   {id:'boots',name:'Explorer Boots',icon:'🥾',cost:1400,cur:'coins',desc:'Move 25% faster while exploring the giant world.'},
   {id:'charm',name:'Lucky Charm',icon:'🍀',cost:12,cur:'gems',desc:'Improves wild pet rarity, catch odds and treasure rewards.'}
@@ -550,6 +579,30 @@ const speciesOf = (rk,habitat) => Object.keys(SPECIES).filter(k=>SPECIES[k].rari
 const rollIV = () => Math.round(rand(0.92,1.08)*100)/100;
 function mkPet(s,species,level){
   return {id:s.nextId++, species, level, xp:0, iv:{hp:rollIV(),atk:rollIV(),def:rollIV(),spd:rollIV()}};
+}
+
+/* =====================================================================
+   Adventure regions and quests
+===================================================================== */
+const ADVENTURE_REGIONS = [
+  {id:'meadow',name:'Pet Meadow',icon:'🌼',x:38,y:26,travelX:37,travelY:26,npc:'Scout Pip',npcIcon:'🧑‍🌾',desc:'A peaceful starting region where every adventure begins.',objectiveKey:'wins',objective:'Win 3 battles',target:3,rewardCoins:600,rewardGems:2,next:'forest'},
+  {id:'forest',name:'Whispering Forest',icon:'🌲',x:10,y:18,travelX:10,travelY:19,npc:'Ranger Fern',npcIcon:'🏹',desc:'A quiet forest with old paths and treasure hidden among the trees.',objectiveKey:'treasures',objective:'Find 3 treasures or crystals',target:3,rewardCoins:900,rewardGems:3,next:'lake'},
+  {id:'lake',name:'Northern Lake',icon:'🌊',x:66,y:18,travelX:65,travelY:18,npc:'Keeper Kai',npcIcon:'🧑‍✈️',desc:'A lakeside region known for aquatic pets. A Diver Kit helps you explore the water.',objectiveKey:'catches',objective:'Tame 2 wild pets',target:2,rewardCoins:1200,rewardGems:4,next:'crystal'},
+  {id:'crystal',name:'Crystal Woods',icon:'💎',x:66,y:31,travelX:66,travelY:32,npc:'Miner Nova',npcIcon:'⛏️',desc:'Glowing crystals and rare treasures make this forest worth exploring.',objectiveKey:'wins',objective:'Win 5 battles',target:5,rewardCoins:1800,rewardGems:6,next:'coast'},
+  {id:'coast',name:'Southern Coast',icon:'🏝️',x:53,y:43,travelX:52,travelY:43,npc:'Captain Mira',npcIcon:'🧭',desc:'A faraway shoreline and the final chapter of the regional adventure.',objectiveKey:'treasures',objective:'Find 5 treasures or crystals',target:5,rewardCoins:3000,rewardGems:10,next:null}
+];
+function freshAdventure(){return {currentRegion:'meadow',unlockedRegions:['meadow'],activeQuest:null,completedQuests:[],questProgress:{}};}
+function normalizeAdventure(a){
+  const base=freshAdventure(); if(!a||typeof a!=='object')return base;
+  const valid=new Set(ADVENTURE_REGIONS.map(r=>r.id));
+  base.unlockedRegions=[...new Set(['meadow',...(Array.isArray(a.unlockedRegions)?a.unlockedRegions.filter(id=>valid.has(id)):[])])];
+  base.currentRegion=valid.has(a.currentRegion)&&base.unlockedRegions.includes(a.currentRegion)?a.currentRegion:'meadow';
+  base.activeQuest=valid.has(a.activeQuest)&&base.unlockedRegions.includes(a.activeQuest)&&!((a.completedQuests||[]).includes(a.activeQuest))?a.activeQuest:null;
+  base.completedQuests=Array.isArray(a.completedQuests)?[...new Set(a.completedQuests.filter(id=>valid.has(id)))]:[];
+  base.questProgress={};
+  ADVENTURE_REGIONS.forEach(r=>base.questProgress[r.id]=Math.max(0,Math.min(r.target,Math.floor(+(a.questProgress&&a.questProgress[r.id])||0))));
+  if(base.activeQuest&&base.completedQuests.includes(base.activeQuest))base.activeQuest=null;
+  return base;
 }
 
 /* =====================================================================
@@ -584,9 +637,9 @@ function addDailyProgress(id,amount=1){
   if(isOpen('tasks')) refreshTasks();
 }
 function defaultState(){
-  const s = {coins:150, gems:3, pets:[], autoSell:[], discovered:['bunny'], equipped:0, nextId:1, gear:{swim:false,boots:false,charm:false}, opened:[], daily:freshDaily(), stats:{wins:0,caught:0,hatched:0}};
+  const s = {coins:150, gems:3, pets:[], autoSell:[], discovered:['bunny'], equipped:0, teamIds:[], unlockedSlots:1, nextId:1, gear:{swim:false,boots:false,charm:false,goldPotion:0,xpPotion:0,goldUntil:0,xpUntil:0}, opened:[], daily:freshDaily(), stats:{wins:0,caught:0,hatched:0}, adventure:freshAdventure()};
   const p = mkPet(s,'bunny',1);
-  s.pets.push(p); s.equipped = p.id;
+  s.pets.push(p); s.equipped = p.id; s.teamIds=[p.id];
   return s;
 }
 function loadState(){
@@ -595,11 +648,11 @@ function loadState(){
     if(!raw) return null;
     const s = JSON.parse(raw);
     if(!s || !Array.isArray(s.pets)) return null;
-    const out = {coins:Math.max(0,+s.coins||0), gems:Math.max(0,+s.gems||0), pets:[], equipped:0, nextId:1,
-                 gear:{swim:!!(s.gear&&s.gear.swim),boots:!!(s.gear&&s.gear.boots),charm:!!(s.gear&&s.gear.charm)},
+    const out = {coins:Math.max(0,+s.coins||0), gems:Math.max(0,+s.gems||0), pets:[], equipped:0, teamIds:[], unlockedSlots:clamp(Math.floor(+s.unlockedSlots)||1,1,3), nextId:1,
+                 gear:{swim:!!(s.gear&&s.gear.swim),boots:!!(s.gear&&s.gear.boots),charm:!!(s.gear&&s.gear.charm),goldPotion:Math.max(0,Math.floor(+(s.gear&&s.gear.goldPotion)||0)),xpPotion:Math.max(0,Math.floor(+(s.gear&&s.gear.xpPotion)||0)),goldUntil:Math.max(0,+(s.gear&&s.gear.goldUntil)||0),xpUntil:Math.max(0,+(s.gear&&s.gear.xpUntil)||0)},
                  opened:Array.isArray(s.opened)?s.opened.filter(v=>typeof v==='string'):[], autoSell:Array.isArray(s.autoSell)?s.autoSell.filter(v=>RARITY[v]):[], discovered:Array.isArray(s.discovered)?s.discovered.filter(v=>SPECIES[v]):[],
                  daily:s.daily&&typeof s.daily==='object'?s.daily:freshDaily(),
-                 stats:{wins:+(s.stats&&s.stats.wins)||0, caught:+(s.stats&&s.stats.caught)||0, hatched:+(s.stats&&s.stats.hatched)||0}, bonus:s.bonus&&typeof s.bonus==='object'?s.bonus:{}};
+                 stats:{wins:+(s.stats&&s.stats.wins)||0, caught:+(s.stats&&s.stats.caught)||0, hatched:+(s.stats&&s.stats.hatched)||0}, bonus:s.bonus&&typeof s.bonus==='object'?s.bonus:{}, adventure:normalizeAdventure(s.adventure)};
     let maxId = 0;
     s.pets.forEach(p=>{
       if(!p || !SPECIES[p.species]) return;
@@ -615,12 +668,82 @@ function loadState(){
     out.discovered=[...new Set([...out.discovered,...out.pets.map(p=>p.species)])];
     out.nextId = Math.max(maxId+1, +s.nextId||1);
     out.equipped = out.pets.some(p=>p.id===s.equipped) ? s.equipped : out.pets[0].id;
+    out.teamIds = Array.isArray(s.teamIds) ? [...new Set(s.teamIds.filter(id=>out.pets.some(p=>p.id===id)))].slice(0,out.unlockedSlots) : [];
+    if(!out.teamIds.length) out.teamIds=[out.equipped];
+    if(!out.teamIds.includes(out.equipped)) out.equipped=out.teamIds[0];
     return out;
   }catch(e){ return null; }
 }
 function save(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }catch(e){} }
+function addAdventureProgress(key,amount=1){
+  if(!state.adventure)state.adventure=freshAdventure();
+  const id=state.adventure.activeQuest, quest=ADVENTURE_REGIONS.find(r=>r.id===id);
+  if(!quest||quest.objectiveKey!==key)return;
+  state.adventure.questProgress[id]=Math.min(quest.target,(state.adventure.questProgress[id]||0)+amount);
+  save();
+  if(isOpen('adventure'))refreshAdventure();
+}
+function adventureNear(region){return Math.abs(player.tx-region.x)+Math.abs(player.ty-region.y)<=2;}
+function refreshAdventure(){
+  if(!state.adventure)state.adventure=freshAdventure();
+  const done=state.adventure.completedQuests||[], unlocked=state.adventure.unlockedRegions||['meadow'];
+  const active=state.adventure.activeQuest;
+  $('adventureSummary').textContent='Regions unlocked: '+unlocked.length+'/'+ADVENTURE_REGIONS.length+' · Completed quests: '+done.length+'/'+ADVENTURE_REGIONS.length;
+  $('adventureRegions').innerHTML=ADVENTURE_REGIONS.map((r,i)=>{
+    const open=unlocked.includes(r.id),complete=done.includes(r.id),progress=state.adventure.questProgress[r.id]||0;
+    const here=adventureNear(r),busy=!!active&&active!==r.id;
+    const isActive=active===r.id,ready=isActive&&progress>=r.target;
+    const status=complete?'✅ Quest completed':(isActive?'📜 Quest active':(open?'Meet the guide to accept this quest':'🔒 Locked region'));
+    const bar=Math.round(progress/r.target*100);
+    const objectiveLine=complete?'You have helped '+r.npc+'.':r.objective+' · '+progress+'/'+r.target;
+    let questButton='';
+    if(complete) questButton='<button class="btn gray" disabled>✅ Completed</button>';
+    else if(!open) questButton='<button class="btn gray" disabled>🔒 Locked</button>';
+    else if(isActive) questButton='<button class="btn '+(ready?'green':'purple')+'" data-adventure-claim="'+r.id+'" '+(!ready?'disabled':'')+'>'+(ready?'🎁 Claim reward':'⏳ '+progress+'/'+r.target+' completed')+'</button>';
+    else if(busy) questButton='<button class="btn gray" disabled>Finish your active quest first</button>';
+    else questButton='<button class="btn purple" data-adventure-talk="'+r.id+'" '+(!here?'disabled':'')+'>'+(here?'💬 Talk to '+r.npc:'📍 Travel here to talk')+'</button>';
+    const unlockText=r.next?'Unlocks '+ADVENTURE_REGIONS.find(x=>x.id===r.next).name:'Final chapter · Adventure complete';
+    return '<section class="adventure-card '+(open?'':'locked')+'"><h3><span>'+r.icon+'</span>'+r.name+'</h3><div class="adventure-npc">'+r.npcIcon+' '+r.npc+'</div><p>'+r.desc+'</p><p><b>'+status+'</b></p><p>'+objectiveLine+'</p><div class="adventure-progress"><i style="width:'+(complete?100:(isActive?bar:0))+'%"></i></div><p>Reward: 🪙 '+r.rewardCoins.toLocaleString()+' · 💎 '+r.rewardGems+'<br>'+unlockText+'</p><div class="adventure-actions"><button class="btn green" data-adventure-travel="'+r.id+'" '+(!open?'disabled':'')+'>🧭 '+(state.adventure.currentRegion===r.id?'Here':'Travel')+'</button>'+questButton+'</div></section>';
+  }).join('');
+  $('adventureRegions').querySelectorAll('[data-adventure-travel]').forEach(b=>b.onclick=()=>travelAdventure(b.dataset.adventureTravel));
+  $('adventureRegions').querySelectorAll('[data-adventure-talk]').forEach(b=>b.onclick=()=>startAdventureQuest(b.dataset.adventureTalk));
+  $('adventureRegions').querySelectorAll('[data-adventure-claim]').forEach(b=>b.onclick=()=>claimAdventureQuest(b.dataset.adventureClaim));
+}
+function openAdventure(){refreshAdventure();openOverlay('adventure');sfx('click');}
+function travelAdventure(id){
+  const r=ADVENTURE_REGIONS.find(x=>x.id===id); if(!r||!state.adventure.unlockedRegions.includes(id))return;
+  state.adventure.currentRegion=id;
+  player.tx=player.toX=player.fromX=r.travelX; player.ty=player.toY=player.fromY=r.travelY;
+  player.prog=0;player.moving=false;player.dir='down';
+  follower.tx=follower.fx=r.travelX;follower.ty=follower.fy=r.travelY-1;
+  held.length=0;encounterTimer=0;grassSteps=0;save();closeOverlay('adventure');
+  $('hint').textContent=r.icon+' '+r.name+' · Find '+r.npc+' nearby!';$('hint').style.opacity='1';
+  toast('Travelled to '+r.name+'! '+r.npc+' is nearby.');sfx('click');
+}
+function startAdventureQuest(id){
+  const r=ADVENTURE_REGIONS.find(x=>x.id===id);if(!r||!state.adventure.unlockedRegions.includes(id)||state.adventure.completedQuests.includes(id))return;
+  if(!adventureNear(r)){toast('Travel close to '+r.npc+' first!');return;}
+  if(state.adventure.activeQuest&&state.adventure.activeQuest!==id){toast('Finish your current Adventure quest first!');return;}
+  state.adventure.activeQuest=id;state.adventure.questProgress[id]=0;save();refreshAdventure();
+  toast(r.npc+': "'+r.objective+' and I will reward you!"');sfx('win');
+}
+function claimAdventureQuest(id){
+  const r=ADVENTURE_REGIONS.find(x=>x.id===id);if(!r||state.adventure.activeQuest!==id||(state.adventure.questProgress[id]||0)<r.target)return;
+  state.adventure.completedQuests.push(id);state.adventure.activeQuest=null;
+  const coins=Math.round(r.rewardCoins*goldBoost());state.coins+=coins;state.gems+=r.rewardGems;
+  if(r.next&&!state.adventure.unlockedRegions.includes(r.next))state.adventure.unlockedRegions.push(r.next);
+  save();updateHUD();refreshAdventure();
+  toast('Quest complete! +'+coins+' coins and +'+r.rewardGems+' gems! '+(r.next?'New region unlocked!':'Adventure completed! 🏆'));sfx('win');
+}
 function discoverPet(p){if(!state.discovered)state.discovered=[];if(p&&SPECIES[p.species]&&!state.discovered.includes(p.species))state.discovered.push(p.species);}
 const equippedPet = () => state.pets.find(p=>p.id===state.equipped) || state.pets[0];
+const activeTeamPets = () => (state.teamIds||[state.equipped]).map(id=>state.pets.find(p=>p.id===id)).filter(Boolean).slice(0,state.unlockedSlots||1);
+function setTeamPet(id,add){
+  if(!state.teamIds) state.teamIds=[state.equipped];
+  if(add){if(state.teamIds.includes(id))return;if(state.teamIds.length>=(state.unlockedSlots||1)){toast('Defeat another boss to unlock a team slot!');return;}state.teamIds.push(id);}
+  else {if(id===state.equipped){toast('Choose another lead pet before removing this one.');return;}state.teamIds=state.teamIds.filter(x=>x!==id);}
+  save();renderPets();toast(add?'Added to battle team!':'Removed from battle team.');
+}
 function ensureBonus(){
   if(!state.bonus||typeof state.bonus!=='object') state.bonus={};
   const today=todayKey();
@@ -632,9 +755,9 @@ function refreshActivities(){
   ensureBonus();
   const opened=state.bonus.chests||0;
   $('chestActivity').innerHTML='<div class="activity-muted">Opened today: '+opened+'/3</div><button class="btn yellow" id="openBonusChest" '+(opened>=3?'disabled':'')+'>🎁 Open chest ('+(3-opened)+' left)</button><div class="activity-muted">Typical reward: 100–220 coins</div>';
-  $('openBonusChest').onclick=()=>{if((state.bonus.chests||0)>=3)return;const tier=Math.random(),coins=tier<.08?220:tier<.35?170:100+Math.floor(Math.random()*41);state.bonus.chests++;state.coins+=coins;save();updateHUD();refreshActivities();toast('Chest opened! +'+coins+' coins 🪙');sfx('coin');};
+  $('openBonusChest').onclick=()=>{if((state.bonus.chests||0)>=3)return;const tier=Math.random(),coins=Math.round((tier<.08?220:tier<.35?170:100+Math.floor(Math.random()*41))*goldBoost());state.bonus.chests++;state.coins+=coins;save();updateHUD();refreshActivities();toast('Chest opened! +'+coins+' coins 🪙');sfx('coin');};
   const done=state.bonus.bosses||{};
-  const bosses=[{id:'forest',name:'Forest Guardian',species:'rexy',level:Math.max(5,equippedPet().level+2),coins:450,scale:2.0},{id:'ocean',name:'Ocean Colossus',species:'sharklet',level:Math.max(8,equippedPet().level+4),coins:650,scale:2.35},{id:'royal',name:'Royal Dragon',species:'dragon',level:Math.max(12,equippedPet().level+6),coins:900,scale:2.7}];
+  const bosses=[{id:'forest',name:'Forest Guardian',species:'rexy',level:Math.max(4,equippedPet().level+1),coins:450,scale:1.12},{id:'ocean',name:'Ocean Colossus',species:'sharklet',level:Math.max(6,equippedPet().level+2),coins:650,scale:1.22},{id:'royal',name:'Royal Dragon',species:'dragon',level:Math.max(8,equippedPet().level+3),coins:900,scale:1.32}];
   $('bossActivity').innerHTML=bosses.map(b=>'<div class="activity-muted">'+b.name+' · Lv '+b.level+' · '+b.coins+' coins</div><button class="btn red" data-boss="'+b.id+'" '+(done[b.id]?'disabled':'')+'>'+(done[b.id]?'✓ Defeated today':'⚔️ Challenge boss')+'</button>').join('');
   $('bossActivity').querySelectorAll('[data-boss]').forEach(btn=>btn.onclick=()=>startBoss(bosses.find(b=>b.id===btn.dataset.boss)));
   const exps=state.bonus.expeditions||[];
@@ -642,12 +765,15 @@ function refreshActivities(){
   $('expeditionActivity').querySelectorAll('[data-collect]').forEach(btn=>btn.onclick=()=>collectExpedition(+btn.dataset.collect));
   if(!exps.length){const options=state.pets.slice(0,8).map(p=>'<option value="'+p.id+'">'+SPECIES[p.species].name+' · Lv '+p.level+'</option>').join('');$('expeditionActivity').innerHTML='<select id="expeditionPet" style="width:100%;padding:9px;border-radius:10px">'+options+'</select><button class="btn green" id="sendExpedition" '+(!state.pets.length?'disabled':'')+'>🧭 Send for 5 minutes</button><div class="activity-muted">Reward: about 180–320 coins</div>';$('sendExpedition').onclick=()=>{const pet=state.pets.find(p=>p.id===+$('expeditionPet').value);if(!pet)return;state.bonus.expeditions.push({petId:pet.id,species:pet.species,level:pet.level,finish:Date.now()+300000});save();refreshActivities();toast(SPECIES[pet.species].name+' is off exploring!');};}
 }
-function collectExpedition(i){ensureBonus();const e=state.bonus.expeditions[i];if(!e||Date.now()<e.finish)return;const sp=SPECIES[e.species],rarity=RARITY[sp.rarity];const coins=Math.round(140+e.level*5+rarity.mult*35+Math.random()*35);state.coins+=coins;state.bonus.expeditions.splice(i,1);save();updateHUD();refreshActivities();toast('Expedition complete! +'+coins+' coins 🪙');sfx('coin');}
+function collectExpedition(i){ensureBonus();const e=state.bonus.expeditions[i];if(!e||Date.now()<e.finish)return;const sp=SPECIES[e.species],rarity=RARITY[sp.rarity];const coins=Math.round((140+e.level*5+rarity.mult*35+Math.random()*35)*goldBoost());state.coins+=coins;state.bonus.expeditions.splice(i,1);save();updateHUD();refreshActivities();toast('Expedition complete! +'+coins+' coins 🪙');sfx('coin');}
 function startBoss(boss){
   if(!boss||B||(anyOverlayOpen()&&!isOpen('activities')))return;ensureBonus();if(state.bonus.bosses[boss.id])return;
   const wild={species:boss.species,level:clamp(boss.level,1,MAX_LEVEL),elite:true,xp:0,iv:{hp:1.2,atk:1.18,def:1.15,spd:1.05}};
-  const enemy=makeFighter(wild,'e',true);enemy.max=Math.round(enemy.max*boss.scale);enemy.hp=enemy.max;enemy.atk=Math.round(enemy.atk*(1+(boss.scale-1)*0.45));enemy.def=Math.round(enemy.def*(1+(boss.scale-1)*0.3));
-  B={id:++battleSeq,p:makeFighter(equippedPet(),'p',false),e:enemy,wild,busy:true,over:false,boss:{...boss},anim:{p:null,e:null},floats:[],fx:[],log:[],enter:performance.now(),catchAnim:null};
+  const enemy=makeFighter(wild,'e',true);enemy.max=Math.round(enemy.max*boss.scale);enemy.hp=enemy.max;enemy.atk=Math.round(enemy.atk*(1+(boss.scale-1)*0.25));enemy.def=Math.round(enemy.def*(1+(boss.scale-1)*0.2));
+  const party=activeTeamPets();
+  const fighters=party.map(p=>makeFighter(p,'p',false));
+  const leadIndex=Math.max(0,party.findIndex(p=>p.id===state.equipped));
+  B={id:++battleSeq,party:fighters,partyIndex:leadIndex,p:fighters[leadIndex]||makeFighter(equippedPet(),'p',false),e:enemy,wild,busy:true,over:false,boss:{...boss},anim:{p:null,e:null},floats:[],fx:[],log:[],enter:performance.now(),catchAnim:null};
   $('bResult').classList.remove('show');closeOverlay('activities');openOverlay('battle');sizeBattleCanvas();$('blog').innerHTML='';addLog('👑 '+boss.name+' challenges you!');updateBattleUI();const tok=B.id;sleep(900).then(()=>{if(B&&B.id===tok){B.busy=false;refreshButtons();}});
 }
 
@@ -909,9 +1035,11 @@ let encounterTimer=0, grassSteps=0, encounterHabitat='land';
 const DIRS={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
 
 function resetPlayer(){
-  player.tx=SPAWN.x; player.ty=SPAWN.y; player.moving=false; player.prog=0; player.dir='down';
-  player.fromX=player.toX=SPAWN.x; player.fromY=player.toY=SPAWN.y;
-  follower.fx=follower.tx=SPAWN.x; follower.fy=follower.ty=SPAWN.y-1;
+  const start=ADVENTURE_REGIONS.find(r=>r.id===(state.adventure&&state.adventure.currentRegion))||ADVENTURE_REGIONS[0];
+  const sx=start.travelX, sy=start.travelY;
+  player.tx=sx; player.ty=sy; player.moving=false; player.prog=0; player.dir='down';
+  player.fromX=player.toX=sx; player.fromY=player.toY=sy;
+  follower.fx=follower.tx=sx; follower.fy=follower.ty=sy-1;
   encounterTimer=0; grassSteps=0; encounterHabitat='land';
 }
 function resizeWorld(){
@@ -940,13 +1068,13 @@ function finishStep(){
   const tile=map[player.ty][player.tx];
   if(tile===T.CHEST){
     map[player.ty][player.tx]=T.GRASS; state.opened.push(player.tx+','+player.ty);
-    const coins=randInt(80,190), gems=Math.random()<(state.gear.charm?0.42:0.22)?randInt(1,2):0;
-    state.coins+=coins; state.gems+=gems; addDailyProgress('treasure'); save(); updateHUD();
+    const coins=Math.round(randInt(80,190)*goldBoost()), gems=Math.random()<(state.gear.charm?0.42:0.22)?randInt(1,2):0;
+    state.coins+=coins; state.gems+=gems; addDailyProgress('treasure'); addAdventureProgress('treasures'); save(); updateHUD();
     toast('Treasure found! +'+coins+' 🪙'+(gems?' and +'+gems+' 💎':'')); sfx('coin');
   } else if(tile===T.CRYSTAL){
     map[player.ty][player.tx]=T.GRASS; state.opened.push(player.tx+','+player.ty);
     const gems=randInt(2,5)+(state.gear.charm?2:0);
-    state.gems+=gems; addDailyProgress('treasure'); save(); updateHUD(); toast('Crystal discovered! +'+gems+' 💎'); sfx('win');
+    state.gems+=gems; addDailyProgress('treasure'); addAdventureProgress('treasures'); save(); updateHUD(); toast('Crystal discovered! +'+gems+' 💎'); sfx('win');
   }
   if(tile===T.TALL||tile===T.WATER){
     grassSteps++;
@@ -1116,6 +1244,17 @@ function drawPlayer(x,y,dir,moving,prog,t){
   ctx.restore();
 }
 
+function drawAdventureNPC(x,y,region,t){
+  const cx=x*ts+ts/2, cy=y*ts+ts*0.65;
+  ctx.save();ctx.translate(cx,cy);
+  ctx.fillStyle='rgba(15,23,42,.25)';ctx.beginPath();ctx.ellipse(0,ts*.22,ts*.25,ts*.09,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#fff7ed';ctx.strokeStyle='#92400e';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(0,-ts*.08,ts*.31,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.font=Math.round(ts*.42)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(region.npcIcon,0,-ts*.08);
+  ctx.fillStyle='#1e293b';ctx.font='900 '+Math.round(ts*.16)+'px sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.strokeText(region.npc,0,-ts*.52);ctx.fillText(region.npc,0,-ts*.52);
+  if(Math.sin(t*4)>0.2){ctx.fillStyle='#fde047';ctx.font='900 '+Math.round(ts*.25)+'px sans-serif';ctx.fillText('!',ts*.25,-ts*.48);}
+  ctx.restore();
+}
+
 function renderWorld(t){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.fillStyle='#1b4d2e'; ctx.fillRect(0,0,cw,ch);
@@ -1154,6 +1293,10 @@ function renderWorld(t){
       ctx.save(); ctx.beginPath(); ctx.rect(tx*ts,ty*ts+ts*0.55,ts,ts*0.5); ctx.clip(); drawTall(tx,ty,t,true); ctx.restore();
     }
   };
+  (state.adventure&&state.adventure.unlockedRegions||['meadow']).forEach(id=>{
+    const region=ADVENTURE_REGIONS.find(r=>r.id===id);if(!region)return;
+    draws.push({y:region.y*ts+ts*.9,f:()=>drawAdventureNPC(region.x,region.y,region,t)});
+  });
   const psize=ts*0.7, pr=psize/2;
   const petFeet=fyp*ts+ts*0.92;
   const hop=player.moving?Math.abs(Math.sin(prog*Math.PI))*ts*0.1:0;
@@ -1331,21 +1474,39 @@ function refreshGearShop(){
   const list=$('gearList'); list.innerHTML='';
   GEARS.forEach(gear=>{
     const card=document.createElement('div'); card.className='egg-card gear-card';
-    const bought=!!state.gear[gear.id], icon=gear.cur==='coins'?'🪙':'💎';
-    const afford=state[gear.cur]>=gear.cost;
-    card.innerHTML='<div class="gear-icon">'+gear.icon+'</div><h3>'+gear.name+'</h3><p>'+gear.desc+'</p><button class="btn '+(gear.cur==='coins'?'green':'purple')+'" '+(bought||!afford?'disabled':'')+'>'+(bought?'✅ Owned':icon+' '+gear.cost+(afford?'':' · Not enough'))+'</button>';
-    card.querySelector('button').onclick=()=>buyGear(gear.id);
+    const potion=gear.id==='goldPotion'||gear.id==='xpPotion';
+    const count=potion?(state.gear[gear.id]||0):0;
+    const activeUntil=gear.id==='goldPotion'?state.gear.goldUntil:state.gear.xpUntil;
+    const active=potion&&activeUntil>Date.now();
+    const icon=gear.cur==='coins'?'🪙':'💎', afford=state[gear.cur]>=gear.cost;
+    card.innerHTML='<div class="gear-icon">'+gear.icon+'</div><h3>'+gear.name+'</h3><p>'+gear.desc+'</p>'+
+      (potion?'<div class="activity-muted">In bag: '+count+' · '+(active?'ACTIVE ('+Math.ceil((activeUntil-Date.now())/60000)+' min left)':'Not active')+'</div><div style="display:flex;gap:6px;width:100%"><button class="btn green" data-buy '+(!afford?'disabled':'')+'>🪙 10,000 · Buy</button><button class="btn purple" data-use '+(!count||active?'disabled':'')+'>🧪 Use</button></div>':
+      '<button class="btn '+(gear.cur==='coins'?'green':'purple')+'" '+(state.gear[gear.id]||!afford?'disabled':'')+'>'+(state.gear[gear.id]?'✅ Owned':icon+' '+gear.cost+(afford?'':' · Not enough'))+'</button>');
+    if(potion){card.querySelector('[data-buy]').onclick=()=>buyGear(gear.id);card.querySelector('[data-use]').onclick=()=>usePotion(gear.id);}
+    else card.querySelector('button').onclick=()=>buyGear(gear.id);
     list.appendChild(card);
   });
 }
 function buyGear(id){
   const gear=GEARS.find(g=>g.id===id); if(!gear) return;
-  if(state.gear[gear.id]){ toast('You already own this gear!'); return; }
+  const potion=id==='goldPotion'||id==='xpPotion';
+  if(!potion&&state.gear[gear.id]){ toast('You already own this gear!'); return; }
   if(state[gear.cur]<gear.cost){ toast('Not enough '+gear.cur+'!'); sfx('lose'); return; }
-  state[gear.cur]-=gear.cost; state.gear[gear.id]=true;
+  state[gear.cur]-=gear.cost;
+  if(potion) state.gear[id]=(state.gear[id]||0)+1; else state.gear[gear.id]=true;
   save(); updateHUD(); refreshGearShop(); sfx('win');
-  toast(gear.name+' unlocked! '+(id==='swim'?'You can now explore the water.':''));
+  toast(potion?gear.name+' added to your bag!':' '+gear.name+' unlocked! '+(id==='swim'?'You can now explore the water.':''));
 }
+function usePotion(id){
+  if(id!=='goldPotion'&&id!=='xpPotion')return;
+  if(!(state.gear[id]>0)){toast('You do not have this potion!');return;}
+  const untilKey=id==='goldPotion'?'goldUntil':'xpUntil';
+  if(state.gear[untilKey]>Date.now()){toast('This potion is already active!');return;}
+  state.gear[id]--; state.gear[untilKey]=Date.now()+10*60*1000;
+  save();refreshGearShop();sfx('win');toast((id==='goldPotion'?'2x Coins':'2x XP')+' active for 10 minutes!');
+}
+function goldBoost(){return state.gear.goldUntil>Date.now()?2:1;}
+function xpBoost(){return state.gear.xpUntil>Date.now()?2:1;}
 let hatchTok=0;
 function runHatch(pet,egg){
   const cv=$('hcanvas'); $('hatch').querySelector('.hbox').classList.remove('batch-mode'); cv.classList.remove('batch-canvas'); cv.style.display='block'; $('hBtn').textContent='Awesome!';
@@ -1470,7 +1631,7 @@ function sellSelectedPets(){
   const chosen=state.pets.filter(p=>sellSelectedIds.has(p.id)&&p.id!==state.equipped);
   if(!chosen.length){toast('Select pets to sell first!');return;}
   let total=0;chosen.forEach(p=>total+=petSellValue(p));
-  const ids=new Set(chosen.map(p=>p.id));state.pets=state.pets.filter(p=>!ids.has(p.id));state.coins+=total;
+  const ids=new Set(chosen.map(p=>p.id));state.pets=state.pets.filter(p=>!ids.has(p.id));state.teamIds=(state.teamIds||[]).filter(id=>!ids.has(id));state.coins+=total;
   sellSelectedIds.clear();sellSelectMode=false;selId=state.equipped;save();updateHUD();renderPets();refreshSellTools();toast('Sold '+chosen.length+' pets for '+total+' 🪙!');sfx('coin');
 }
 $('selectSellBtn').onclick=()=>{sellSelectMode=!sellSelectMode;sellSelectedIds.clear();releaseArm=null;refreshSellTools();renderPets();};
@@ -1480,7 +1641,7 @@ $('sellSelectedBtn').onclick=sellSelectedPets;
 function renderDetail(){
   const p=state.pets.find(x=>x.id===selId), box=$('petDetail');
   if(!p){ box.innerHTML=''; detailPet=null; return; }
-  const sp=SPECIES[p.species], R=RARITY[sp.rarity], st=petStats(p), sk=sp.skill, eq=p.id===state.equipped, need=xpNeed(p.level);
+  const sp=SPECIES[p.species], R=RARITY[sp.rarity], st=petStats(p), sk=sp.skill, eq=p.id===state.equipped, inTeam=(state.teamIds||[state.equipped]).includes(p.id), need=xpNeed(p.level);
   const bar=(l,v,mx,col)=>'<div class="stat"><span>'+l+'</span><div class="sbar"><i style="width:'+clamp(v/mx*100,4,100)+'%;background:'+col+'"></i></div><b>'+v+'</b></div>';
   box.style.setProperty('--rc',R.color);
   box.innerHTML='<canvas id="dCanvas"></canvas><h2>'+sp.name+'</h2><span class="chip" style="background:'+R.color+'">'+R.name+'</span>'+
@@ -1489,16 +1650,19 @@ function renderDetail(){
     bar('❤️HP',st.maxHp,400,'linear-gradient(#86efac,#16a34a)')+bar('⚔️ATK',st.atk,120,'linear-gradient(#fca5a5,#dc2626)')+
     bar('🛡️DEF',st.def,80,'linear-gradient(#93c5fd,#2563eb)')+bar('💨SPD',st.spd,60,'linear-gradient(#fde68a,#f59e0b)')+
     '<div class="skill">✨ <b>'+sk.name+'</b><br><small>'+SKILLS[sk.type].desc+'</small></div>'+
+    '<div class="skill">⚔️ Battle Team: '+(state.teamIds||[state.equipped]).length+'/'+(state.unlockedSlots||1)+' slots · '+(inTeam?'In team':'Not in team')+'</div>'+
     '<div class="dbtns"><button class="btn green" id="eqBtn" '+(eq?'disabled':'')+'>'+(eq?'⭐ Equipped':'Equip')+'</button>'+
+    '<button class="btn blue sm" id="teamBtn" '+((!inTeam&&(state.teamIds||[state.equipped]).length>=(state.unlockedSlots||1))?'disabled':'')+'>'+(inTeam?'Remove from Team':'Add to Team')+'</button>'+
     '<button class="btn red sm" id="relBtn" '+((eq||state.pets.length<=1)?'disabled':'')+'>'+(releaseArm===p.id?'Sure?':'Release')+'</button></div>';
   detailCtx=setupCanvas($('dCanvas'),150,150); detailPet=p;
   $('eqBtn').onclick=()=>{
-    state.equipped=p.id; releaseArm=null; save(); updateHUD(); sfx('coin'); toast('Equipped '+sp.name+'!'); renderPets();
+    state.equipped=p.id; if(!state.teamIds.includes(p.id)){if(state.teamIds.length>=(state.unlockedSlots||1))state.teamIds[state.teamIds.length-1]=p.id;else state.teamIds.push(p.id);} releaseArm=null; save(); updateHUD(); sfx('coin'); toast('Equipped '+sp.name+'!'); renderPets();
   };
+  $('teamBtn').onclick=()=>setTeamPet(p.id,!inTeam);
   $('relBtn').onclick=()=>{
     if(releaseArm!==p.id){ releaseArm=p.id; renderDetail(); return; }
     const refund=petSellValue(p);
-    state.pets=state.pets.filter(x=>x.id!==p.id); state.coins+=refund; releaseArm=null; selId=state.equipped;
+    state.pets=state.pets.filter(x=>x.id!==p.id); state.teamIds=(state.teamIds||[]).filter(id=>id!==p.id); state.coins+=refund; releaseArm=null; selId=state.equipped;
     save(); updateHUD(); toast('Released '+sp.name+' (+'+refund+' 🪙)'); sfx('coin'); renderPets();
   };
 }
@@ -1528,10 +1692,10 @@ function makeWild(level,habitat){
   }
   const rk=rollRarity(weights), pool=speciesOf(rk,habitat);
   const elite=Math.random()<0.045;
-  return {species:pick(pool.length?pool:speciesOf(rk)),level:clamp(level+(elite?randInt(1,3):0),1,MAX_LEVEL),elite,xp:0,iv:{hp:rollIV(),atk:rollIV(),def:rollIV(),spd:rollIV()}};
+  return {species:pick(pool.length?pool:speciesOf(rk)),level:clamp(level+(elite?1:0),1,MAX_LEVEL),elite,xp:0,iv:{hp:rollIV(),atk:rollIV(),def:rollIV(),spd:rollIV()}};
 }
 function makeFighter(pet,side,wild){
-  const st=petStats(pet), sc=wild?0.9*(pet.elite?1.55:1):1, sp=SPECIES[pet.species];
+  const st=petStats(pet), sc=wild?0.9*(pet.elite?1.12:1):1, sp=SPECIES[pet.species];
   const f={pet,side,name:sp.name,level:pet.level,rarity:sp.rarity,
     max:Math.round(st.maxHp*sc),atk:Math.round(st.atk*sc),def:Math.round(st.def*sc),spd:st.spd,hp:0,cd:0,stunned:false,elite:!!(wild&&pet.elite)};
   f.hp=f.max; return f;
@@ -1539,7 +1703,7 @@ function makeFighter(pet,side,wild){
 const nm = f => f.side==='e'?(f.elite?'⭐ Elite Wild ':'Wild ')+f.name:f.name;
 function catchChance(e){
   const missing=1-e.hp/e.max;
-  return clamp(RARITY[e.rarity].catchBase*(0.45+1.4*missing)*(state.gear.charm?1.12:1)*(e.elite?0.72:1),0.02,0.95);
+  return clamp(RARITY[e.rarity].catchBase*(0.45+1.4*missing)*(state.gear.charm?1.12:1)*(e.elite?0.9:1),0.02,0.95);
 }
 function calcDamage(att,def,power){
   let d=power*att.atk*(0.9+Math.random()*0.2)*(30/(30+def.def))*1.1;
@@ -1573,6 +1737,9 @@ function refreshButtons(){
   $('bSpecial').disabled=!can||B.p.cd>0;
   $('bCatch').disabled=!can;
   $('bRun').disabled=!can;
+  $('bSwitch').style.display=(B.party&&B.party.length>1)?'block':'none';
+  $('bSwitch').disabled=!can;
+  $('bSwitch').innerHTML='<b>🔄 Switch</b><small>'+(B.party&&B.party.length>1?'Change active pet':'No teammate')+'</small>';
   $('bSpecial').innerHTML='<b>✨ '+sk.name+'</b><small>'+(B.p.cd>0?'Ready in '+B.p.cd+' turn'+(B.p.cd>1?'s':''):SKILLS[sk.type].short)+'</small>';
   $('bCatch').innerHTML='<b>🔮 Tame</b><small>'+Math.round(catchChance(B.e)*100)+'% chance</small>';
 }
@@ -1582,7 +1749,10 @@ function startBattle(){
   const me=equippedPet();
   const habitat=map[player.ty]&&map[player.ty][player.tx]===T.WATER?'water':'land';
   const wild=makeWild(clamp(me.level+randInt(-1,2),1,MAX_LEVEL),habitat);
-  B={id:++battleSeq,p:makeFighter(me,'p',false),e:makeFighter(wild,'e',true),wild,busy:true,over:false,
+  const party=activeTeamPets();
+  const fighters=party.map(p=>makeFighter(p,'p',false));
+  const leadIndex=Math.max(0,party.findIndex(p=>p.id===me.id));
+  B={id:++battleSeq,party:fighters,partyIndex:leadIndex,p:fighters[leadIndex]||makeFighter(me,'p',false),e:makeFighter(wild,'e',true),wild,busy:true,over:false,
      anim:{p:null,e:null},floats:[],fx:[],log:[],enter:performance.now(),catchAnim:null};
   $('bResult').classList.remove('show');
   openOverlay('battle'); sizeBattleCanvas();
@@ -1617,8 +1787,8 @@ function rewardsFor(e){
   const R=RARITY[e.rarity]||RARITY.common;
   const levelScale=1+Math.max(0,e.level-1)*0.055;
   const bonus=e.elite?2:1;
-  const coins=Math.round((18+e.level*6)*R.mult*levelScale*rand(0.95,1.05)*bonus);
-  const xp=Math.round((12+e.level*6)*R.mult*levelScale*bonus);
+  const coins=Math.round((18+e.level*6)*R.mult*levelScale*rand(0.95,1.05)*bonus*goldBoost());
+  const xp=Math.round((12+e.level*6)*R.mult*levelScale*bonus*xpBoost());
   return {coins,xp};
 }
 function heal(f,n){
@@ -1648,6 +1818,15 @@ async function attackSeq(att,def,skill){
   updateBattleUI();
   await sleep(550);
 }
+function switchPartyPet(auto=false){
+  if(!B||!B.party||B.party.length<2)return false;
+  const current=B.partyIndex||0;
+  for(let step=1;step<=B.party.length;step++){
+    const idx=(current+step)%B.party.length, candidate=B.party[idx];
+    if(candidate&&candidate.hp>0){B.partyIndex=idx;B.p=candidate;B.p.cd=Math.max(B.p.cd||0,0);addLog((auto?'🛟 ':'🔄 ')+candidate.name+' joins the battle!');updateBattleUI();return true;}
+  }
+  return false;
+}
 async function enemyTurn(){
   const tok=B.id, e=B.e, p=B.p;
   if(e.stunned){ e.stunned=false; addLog(nm(e)+' is dazed and misses its turn!'); await sleep(800); return; }
@@ -1661,7 +1840,8 @@ async function playerAct(kind){
   B.busy=true; refreshButtons(); sfx('click');
   try{
     const p=B.p, e=B.e;
-    if(kind==='attack'){ await attackSeq(p,e,null); }
+    if(kind==='switch'){if(!switchPartyPet(false)){B.busy=false;refreshButtons();return;}await sleep(250);if(!same())return;}
+    else if(kind==='attack'){ await attackSeq(p,e,null); }
     else if(kind==='special'){
       if(p.cd>0) return;
       p.cd=3; await attackSeq(p,e,SPECIES[p.pet.species].skill);
@@ -1677,13 +1857,13 @@ async function playerAct(kind){
     if(!same()) return;
     if(e.hp<=0){ await victory(); return; }
     await enemyTurn(); if(!same()) return;
-    if(p.hp<=0){ await defeat(); return; }
-    while(p.stunned&&same()&&!B.over){
-      p.stunned=false; addLog(nm(p)+' is dazed and misses a turn!'); await sleep(800); if(!same()) return;
+    if(B.p.hp<=0){if(!switchPartyPet(true)){await defeat();return;}}
+    while(B.p.stunned&&same()&&!B.over){
+      B.p.stunned=false; addLog(nm(B.p)+' is dazed and misses a turn!'); await sleep(800); if(!same()) return;
       await enemyTurn(); if(!same()) return;
-      if(p.hp<=0){ await defeat(); return; }
+      if(B.p.hp<=0){if(!switchPartyPet(true)){await defeat();return;}}
     }
-    if(p.cd>0) p.cd--; if(e.cd>0) e.cd--;
+    if(B.p.cd>0) B.p.cd--; if(e.cd>0) e.cd--;
     updateBattleUI();
   }catch(err){ console.error(err); }
   finally{
@@ -1699,7 +1879,7 @@ async function tryCatch(){
     B.catchAnim.result='ok'; B.over=true; sfx('catch'); addFx('e','catch');
     const np=mkPet(state,e.pet.species,e.pet.level); np.iv=e.pet.iv;
     state.pets.push(np); discoverPet(np); state.stats.caught++;
-    addDailyProgress('caught');
+    addDailyProgress('caught'); addAdventureProgress('catches');
     const rw=rewardsFor(e), coins=Math.round(rw.coins*0.5), xp=Math.round(rw.xp*0.5);
     state.coins+=coins;
     const me=equippedPet(), ups=addXp(me,xp);
@@ -1725,20 +1905,21 @@ async function victory(){
   B.anim.e={type:'faint',start:performance.now(),dur:700};
   await sleep(850); if(!same()) return;
   const R=RARITY[e.rarity], rw=rewardsFor(e);
-  if(B.boss){rw.coins=B.boss.coins;rw.xp=Math.round(rw.xp*1.5);state.bonus.bosses[B.boss.id]=true;}
+  if(B.boss){rw.coins=Math.round(B.boss.coins*goldBoost());rw.xp=Math.round(rw.xp*1.5);state.bonus.bosses[B.boss.id]=true;const unlock=B.boss.id==='forest'?2:(B.boss.id==='ocean'?3:3);if((state.unlockedSlots||1)<unlock){state.unlockedSlots=unlock;addLog('🔓 Battle team expanded! '+unlock+' pet slots unlocked.');}}
   let gems=0; if(Math.random()<R.gemChance) gems=R.gemAmt;
   state.coins+=rw.coins; state.gems+=gems; state.stats.wins++;
-  addDailyProgress('wins');
-  const me=equippedPet(), oldLv=me.level, ups=addXp(me,rw.xp);
-  sfx(ups.length?'win':'coin'); if(ups.length) sfx('win');
+  addDailyProgress('wins'); addAdventureProgress('wins');
+  if(B.boss)addAdventureProgress('bosses');
+  const teamFighters=B.party&&B.party.length?B.party:[B.p];
+  const xpEach=Math.max(1,Math.floor(rw.xp/teamFighters.length));
+  const levelUps=[];
+  teamFighters.forEach(f=>{const old=f.pet.level, ups=addXp(f.pet,xpEach);if(ups.length)levelUps.push({pet:f.pet,old});});
+  sfx(levelUps.length?'win':'coin'); if(levelUps.length) sfx('win');
   save(); updateHUD();
   let body='<div class="line">🪙 +'+rw.coins+(B.boss?' (Boss reward!)':'')+'</div>'; 
   if(gems) body+='<div class="line">💎 +'+gems+'</div>';
-  body+='<div class="line">⭐ +'+rw.xp+' XP</div>';
-  if(ups.length){
-    const st=petStats(me);
-    body+='<div class="line">⬆️ <b>'+SPECIES[me.species].name+'</b> Lv '+oldLv+' → '+me.level+'!</div><div style="font-size:13px;color:#64748b">❤️'+st.maxHp+' ⚔️'+st.atk+' 🛡️'+st.def+' 💨'+st.spd+'</div>';
-  }
+  body+='<div class="line">⭐ '+rw.xp+' XP shared across '+teamFighters.length+' team pet(s)</div>';
+  levelUps.forEach(u=>{const st=petStats(u.pet);body+='<div class="line">⬆️ <b>'+SPECIES[u.pet.species].name+'</b> Lv '+u.old+' → '+u.pet.level+'!</div><div style="font-size:13px;color:#64748b">❤️'+st.maxHp+' ⚔️'+st.atk+' 🛡️'+st.def+' 💨'+st.spd+'</div>';});
   if(B.boss) body+='<div class="line">👑 Boss defeated! You can challenge another boss tomorrow.</div>';
   showResult(B.boss?'Boss defeated! 👑':'Victory! 🎉',body,()=>{closeBattle(false);if(isOpen('activities'))refreshActivities();},null);
 }
@@ -1889,7 +2070,7 @@ window.addEventListener('keydown',e=>{
   if(d){ if(!anyOverlayOpen()){ e.preventDefault(); pressDir(d); } return; }
   if(e.repeat) return;
     if(e.code==='Escape'){
-    if(isOpen('shop')) closeOverlay('shop'); else if(isOpen('pets')) closeOverlay('pets'); else if(isOpen('gearShop')) closeOverlay('gearShop'); else if(isOpen('tasks')) closeOverlay('tasks'); else if(isOpen('activities')) closeOverlay('activities');
+    if(isOpen('shop')) closeOverlay('shop'); else if(isOpen('pets')) closeOverlay('pets'); else if(isOpen('gearShop')) closeOverlay('gearShop'); else if(isOpen('tasks')) closeOverlay('tasks'); else if(isOpen('activities')) closeOverlay('activities'); else if(isOpen('adventure')) closeOverlay('adventure');
     return;
   }
   if(e.code==='KeyB'&&!anyOverlayOpen()) startBattle();
@@ -1919,16 +2100,18 @@ $('btnShop').onclick=openShop;
 $('btnGear').onclick=openGearShop;
 $('btnTasks').onclick=openTasks;
 $('btnActivities').onclick=openActivities;
+$('btnAdventure').onclick=openAdventure;
 $('btnPets').onclick=openPets;
 $('petPanel').onclick=openPets;
 $('btnBattle').onclick=()=>{ if(!anyOverlayOpen()){ sfx('encounter'); startBattle(); } };
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{ closeOverlay(b.dataset.close); sfx('click'); });
-['shop','pets','gearShop','tasks','activities'].forEach(id=>$(id).addEventListener('pointerdown',e=>{ if(e.target===$(id)) closeOverlay(id); }));
+['shop','pets','gearShop','tasks','activities','adventure'].forEach(id=>$(id).addEventListener('pointerdown',e=>{ if(e.target===$(id)) closeOverlay(id); }));
 $('hBtn').onclick=()=>{ hatchTok++; closeOverlay('hatch'); $('hcanvas').style.display='block'; $('hBtn').textContent='Awesome!'; refreshShop(); updateHUD(); sfx('click'); };
 $('bAttack').onclick=()=>playerAct('attack');
 $('bSpecial').onclick=()=>playerAct('special');
 $('bCatch').onclick=()=>playerAct('catch');
 $('bRun').onclick=()=>playerAct('run');
+$('bSwitch').onclick=()=>playerAct('switch');
 $('sndBtn').onclick=()=>{ muted=!muted; $('sndBtn').textContent=muted?'🔇':'🔊'; if(!muted) sfx('click'); };
 $('resetBtn').onclick=()=>{
   if(!resetArm){ resetArm=true; $('resetBtn').textContent='Tap again to erase!'; return; }
@@ -1961,6 +2144,7 @@ function frame(now){
 
 /* ---- init ---- */
 state=loadState()||defaultState();
+if(!state.adventure)state.adventure=freshAdventure();
 ensureDailyTasks();
 ensureBonus();
 buildMap(); resetPlayer(); resizeWorld(); updateHUD(); save();
